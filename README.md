@@ -11,6 +11,7 @@ Matt's personal apps — plain HTML, no build step, hosted on GitHub Pages.
 | 🎣 StrikeZone | [/strikezone/](https://greinert21.github.io/my-apps/strikezone/) | Live |
 | 🌱 GardenMap | [/garden/](https://greinert21.github.io/my-apps/garden/) | Live |
 | 🎯 TrebleMaker | [/treblemaker/](https://greinert21.github.io/my-apps/treblemaker/) | Live |
+| 🃏 Card Show Desk | [/cardshow/](https://greinert21.github.io/my-apps/cardshow/) | Live |
 
 ## Workout Tracker
 
@@ -55,3 +56,16 @@ Darts practice coach — not a game scorer, the board already does that.
   app score it. The Cricket Router referees the Twist either way.
 - **Free Throw** — pace keeper plus named tally counters, its own history.
 - Single static file, `localStorage`, offline via a service worker.
+
+## Card Show Desk
+
+Phone-first desk for selling Pokémon cards at a show: the show list with sold comps,
+PSA 5–10 sales, flags, piles, walk-away prices and a deal checker for dealer offers.
+
+- **Source lives in `TC App`** (research, CSVs, `tools/build.py`). This folder is the
+  built copy: `index.html` + `data.json` from `TC App/app/`. Don't edit it here.
+- Tags, conditions, walk-aways, sales, offers and fee settings sync through the
+  shared Supabase `sync_records` table (`cs_` table names, own auth key `cs_auth_v1`),
+  same pattern as Workout/TrebleMaker. Signed out, everything stays on the device.
+- Offline via `sw.js` (pre-caches `data.json` for weak show-floor signal). Bump `CACHE`
+  on every deploy.

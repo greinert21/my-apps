@@ -1,0 +1,987 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Card Show Desk</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111110">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool used standing at a dealer's table
+   IDEA a grading-slab label and a dealer's buy sheet: exact numbers, fine rules, one highlighter
+   PICTURE the deal meter: offer vs. market on a 0-100% track with 50/60/70/80 ticks and your walk-away
+   COLOUR white, black, concrete panels, safety yellow on the one active thing; red/amber/green only for verdicts
+   TYPE Hanken Grotesk throughout, weight contrast
+   LAYOUT phone: title bar, view, bottom tabs; laptop: same column widened, deal panel beside the list */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111110,#f1f1ee);--mute:light-dark(#5e5e5a,#a9a9a3);--panel:light-dark(#ececE8,#262624);--line:light-dark(#d6d6d1,#3b3b38);--hi:#ffe600;--bad:light-dark(#c8231a,#ff6b5e);--warn:light-dark(#9a6200,#f0b429);--good:light-dark(#13804a,#4cc38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:2px solid var(--ink)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-block:10px}
+.top h1{font-size:22px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800;flex:1}
+.top h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0}
+.sync{font-size:13px;color:var(--mute);white-space:nowrap}
+.sync i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
+.sync.ok i{background:var(--good)}
+.sync.err i{background:var(--warn)}
+button.sync{background:none;border:0;padding:0 2px;min-height:44px}
+.icon{border:1px solid var(--line);background:none;border-radius:8px;min-width:44px;height:44px;padding:0 10px;font-weight:600}
+main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--ink);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs button{background:none;border:0;color:var(--bg);padding:12px 4px;font-weight:600;font-size:15px;min-height:56px}
+nav.tabs button[aria-current=true]{background:var(--hi);color:#111}
+#bar{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom,0px));z-index:4}
+#bar button{display:flex;width:100%;justify-content:space-between;gap:12px;background:var(--hi);color:#111;border:0;border-top:2px solid #111;padding:12px max(4vw,16px);font-weight:700}
+.view{padding-block:18px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:16px}
+.figs div{background:var(--bg);padding:10px 12px}
+.figs b{display:block;font-size:clamp(20px,5vw,28px);font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.controls input[type=search]{flex:1 1 220px;height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 12px;background:var(--bg);font-size:16px}
+.controls select{height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)}
+.seg{display:flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:0 12px;height:42px;font-weight:600;flex:1}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.list{border-top:1px solid var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px}
+.row.sel{background:color-mix(in srgb,var(--hi) 35%,transparent)}
+.row.sold{opacity:.5}
+.row.sold .nm b{text-decoration:line-through}
+.row .nm b{font-weight:700;display:block;overflow-wrap:anywhere}
+.row .nm small{color:var(--mute);font-size:13px;display:block}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.chip{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 5px;line-height:18px;white-space:nowrap}
+.chip.t{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.h{background:var(--hi);color:#111;border-color:#111}
+.chip.w{border-color:var(--warn);color:var(--warn)}
+.chip.up{border-color:var(--good);color:var(--good);font-weight:700}.chip.dn{border-color:var(--bad);color:var(--bad);font-weight:700}
+.val{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.val b{font-weight:800;font-size:17px}
+.val small{display:block;font-size:12px;color:var(--mute)}
+.val small.tcg{color:var(--ink);font-weight:600}
+.q{font-size:13px;color:var(--mute);white-space:nowrap}
+.pick{width:44px;height:44px;border:2px solid var(--ink);border-radius:8px;background:none;font-weight:800;flex:none}
+.pick[aria-pressed=true]{background:var(--hi);color:#111;border-color:#111}
+.bring{width:54px;height:44px;border:2px solid var(--ink);border-radius:8px;background:none;font-weight:800;font-size:12px;line-height:1.1;flex:none;padding:0}
+.bring[aria-pressed=true]{background:var(--hi);color:#111;border-color:#111}
+.srow{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.srow .row{border:0}
+.pos{color:var(--good)}.neg{color:var(--bad)}.na{color:var(--mute)}.warn{color:var(--warn)}
+.empty{padding:24px 4px;color:var(--mute)}
+/* deal panel */
+.showgrid{display:grid;gap:24px}
+@media(min-width:980px){.showgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.deal{position:sticky;top:80px}}
+.deal{border:2px solid var(--ink);border-radius:10px;padding:16px}
+.deal h2{font-size:15px;margin:0 0 2px;font-weight:700}
+.big{font-size:clamp(44px,12vw,72px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.verdict{font-weight:800;font-size:20px}
+.meter{position:relative;height:64px;margin:18px 0 26px}
+.track{position:absolute;left:0;right:0;top:18px;height:22px;border:1px solid var(--ink);display:flex}
+.track span{height:100%}
+.tick{position:absolute;top:12px;height:34px;border-left:1px solid var(--ink)}
+.tick em{position:absolute;top:36px;left:-14px;width:28px;text-align:center;font-style:normal;font-size:13px;font-weight:600}
+.mark{position:absolute;top:0;width:0;height:58px;border-left:3px solid var(--ink)}
+.mark b{position:absolute;top:-4px;left:5px;font-size:13px;white-space:nowrap;background:var(--bg);padding:0 3px}
+.walk{border-left:3px dashed var(--bad)}
+.walk b{top:42px;color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 14px}
+.tiles button{border:1px solid var(--ink);background:var(--bg);border-radius:8px;padding:8px 4px;text-align:center}
+.tiles button.on{background:var(--hi);color:#111}
+.tiles em{display:block;font-style:normal;font-size:13px;font-weight:600}
+.tiles b{font-size:clamp(17px,4.5vw,22px);font-weight:800;white-space:nowrap}
+.offer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.offer label{font-weight:700}
+.offer input{width:9em;height:48px;border:2px solid var(--ink);border-radius:8px;padding:0 10px;font-size:22px;font-weight:800;background:var(--bg)}
+.note{font-size:14px;color:var(--mute)}
+.tbl{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;border-bottom:1px solid var(--ink)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ins{margin:12px 0 0;padding:0;list-style:none}
+.ins li{border-left:4px solid var(--hi);padding:6px 10px;margin-bottom:6px;background:var(--panel);font-size:15px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{height:44px;border:1px solid var(--ink);border-radius:8px;background:var(--bg);padding:0 14px;font-weight:700}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.mini{border:1px solid var(--line);background:none;border-radius:6px;width:30px;height:30px;font-weight:800}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:10;background:color-mix(in srgb,#000 45%,transparent);display:flex;justify-content:center;align-items:flex-end}
+#sheet .pane{background:var(--bg);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:14px 14px 0 0;padding:18px max(4vw,16px) calc(24px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--ink)}
+.slab{border:2px solid var(--ink);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:8px 0 14px}
+.slab h3{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.02em}
+.slab p{margin:0;color:var(--mute);font-size:14px}
+.field{display:grid;gap:4px;margin-bottom:10px}
+.field>span{font-size:14px;font-weight:700}
+.field input{height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 10px;width:10em;background:var(--bg);font-size:16px}
+.warnbox{border-left:4px solid var(--warn);background:var(--panel);padding:8px 10px;margin:8px 0;font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{color:var(--ink);font-weight:600;border:1px solid var(--line);border-radius:6px;padding:8px 10px;text-decoration:none}
+h4{margin:18px 0 4px;font-size:16px}
+#saveBox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#saveBox .controls input{flex:1 1 160px;height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px}
+.from{background:var(--hi);color:#111;font-weight:700;padding:4px 8px;border-radius:6px;display:inline-block;margin-top:8px;font-size:14px}
+.offers{display:grid;gap:14px}
+@media(min-width:900px){.offers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.oc{border:2px solid var(--ink);border-radius:10px;padding:12px 14px}
+.oc.closed{border-color:var(--line);opacity:.7}
+.oc header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start}
+.oc h3{margin:0;font-size:22px;letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
+.oc .amt{text-align:right;white-space:nowrap}
+.oc .amt b{font-size:26px;font-weight:800;letter-spacing:-.02em;display:block;line-height:1}
+.chip.best{background:var(--good);border-color:var(--good);color:#fff}
+.chip.flag{background:var(--bad);border-color:var(--bad);color:#fff}
+.chip.pile{border-color:var(--ink)}
+.flagbox{border:2px solid var(--bad);border-left-width:6px;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:15px}
+.flagbox b{color:var(--bad)}
+.chip.bad{border-color:var(--bad);color:var(--bad)}
+.settings .field input{width:7em}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.top h1{font-size:19px}}
+</style>
+
+<header class="top"><div class="wrap">
+  <h1 id="ttl">Cards<small id="sub">Loading cards…</small></h1>
+  <button class="sync" id="sync" aria-label="Sync settings"><i></i>This device</button>
+  <button class="icon" id="setBtn" aria-label="Settings">Fees</button>
+</div></header>
+
+<main>
+  <section class="view wrap" id="v-col">
+    <div class="figs" id="colFigs"></div>
+    <div class="controls">
+      <input type="search" id="colQ" placeholder="Search name, set or number" aria-label="Search cards">
+      <select id="colSort" aria-label="Sort"><option value="val">Highest value</option><option value="gap">Biggest gain at PSA 8</option><option value="name">Name</option></select>
+      <select id="colGrp" aria-label="Which cards"></select>
+      <select id="colTag" aria-label="Filter by tag"><option value="">All tags</option><option value="grade">Grade</option><option value="ebay">eBay</option><option value="keep">Keep</option><option value="none">Untagged</option><option value="sold">Sold</option></select>
+    </div>
+    <div class="list" id="colList"></div>
+  </section>
+
+  <section class="view wrap" id="v-grade" hidden>
+    <div class="controls"><div class="seg" id="gradeSeg" role="group" aria-label="Assumed grade"></div></div>
+    <div class="figs" id="gradeFigs"></div>
+    <p class="note" id="gradeNote"></p>
+    <div class="list" id="gradeList"></div>
+  </section>
+
+  <section class="view wrap" id="v-show" hidden>
+    <div class="showgrid">
+      <div class="deal" id="deal">
+        <h2>Deal check</h2>
+        <div id="dealHead"></div>
+        <div class="meter" id="meter"></div>
+        <div class="tiles" id="tiles"></div>
+        <div class="offer">
+          <label for="offerIn">Dealer offers $</label>
+          <input id="offerIn" inputmode="decimal" placeholder="0" autocomplete="off">
+          <div class="seg" id="basisSeg" role="group" aria-label="Compare against">
+            <button data-basis="sold" aria-pressed="true">vs. sold</button><button data-basis="tcg" aria-pressed="false">vs. TCG</button>
+          </div>
+        </div>
+        <div id="dealBody"></div>
+        <div id="saveBox" hidden>
+          <div class="controls">
+            <input id="whoIn" placeholder="Dealer name or table #" aria-label="Dealer name or table number" autocomplete="off">
+            <input id="noteIn" placeholder="Note (optional)" aria-label="Note" autocomplete="off">
+          </div>
+          <div class="btns" style="margin-top:0"><button class="btn pri" id="saveOffer">Save offer</button><button class="btn" id="saveNew" hidden>Save as a new offer</button></div>
+        </div>
+      </div>
+      <div>
+        <div class="figs" id="showFigs"></div>
+        <div class="controls">
+          <input type="search" id="showQ" placeholder="Find a card" aria-label="Find a show card">
+          <select id="showScope" aria-label="Which cards"></select>
+        </div>
+        <div class="btns" id="pileAdd" hidden style="margin:0 0 12px"></div>
+        <div class="list" id="showList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view wrap" id="v-off" hidden>
+    <div class="figs" id="offFigs"></div>
+    <div class="controls">
+      <input type="search" id="offQ" placeholder="Dealer, table or card" aria-label="Search offers">
+      <select id="offScope" aria-label="Which offers"><option value="open">Open offers</option><option value="all">All offers</option></select>
+    </div>
+    <div class="offers" id="offList"></div>
+  </section>
+</main>
+
+<div id="bar" hidden><button id="barBtn"></button></div>
+<nav class="tabs" aria-label="Views">
+  <button data-tab="col" aria-current="true">Cards</button>
+  <button data-tab="grade" aria-current="false">If graded</button>
+  <button data-tab="show" aria-current="false">Show</button>
+  <button data-tab="off" aria-current="false">Offers</button>
+</nav>
+<div id="sheet" hidden><div class="pane" id="pane" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const money = v => v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: Math.abs(v) < 100 && v % 1 ? 2 : 0, maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0});
+const pct = v => v == null || !isFinite(v) ? '—' : Math.round(v * 100) + '%';
+const GRADES = ['PSA 5','PSA 6','PSA 7','PSA 8','PSA 9','PSA 10'];
+const TAGS = [['grade','Grade'],['ebay','eBay'],['keep','Keep']];
+// Matt expects PSA 6-8 on his copies (Dec 9): flags are judged on PSA 6-8 sales, never 9/10
+const FLAG = {grade: 'Grade candidate', eight: 'Grade if PSA 8', pick: 'Your pick', clean: 'Grade if clean', pull: 'Plan: pull', price: "Don't sell cheap", variant: 'Check version'};
+const DEF = {ebay: 13.5, ship: 5, bulkFee: 31.99, bulkCap: 500, stdFee: 59.99, stdCap: 1500, hiFee: '', target: 70};
+const LS = 'cs_state_v1', LSD = 'cs_deal_v1';
+
+let D = {cards: [], boxes: []}, byId = {};
+let S = {v: 1, updated: 0, c: {}, set: {...DEF}, offers: []};
+let deal = {items: {}, offer: '', basis: 'sold', from: null, who: '', note: ''};
+let tab = 'col', grade = 'PSA 7';
+
+try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.c) S = s; } catch (e) {}
+try { const d = JSON.parse(localStorage.getItem(LSD)); if (d && d.items) deal = d; } catch (e) {}
+S.set = {...DEF, ...(S.set || {})};
+S.offers = S.offers || [];
+
+const saveLS = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
+const saveDeal = () => { try { localStorage.setItem(LSD, JSON.stringify(deal)); } catch (e) {} };
+
+/* ---------- cloud sync (Supabase) ----------
+   Same project and same shared `sync_records` table as Workout, StrikeZone and
+   TrebleMaker, all served from one origin (greinert21.github.io), so the isolation
+   is deliberate, exactly as in those apps:
+     - our own auth key (cs_auth_v1), never the supabase-js default, which every
+       app would share: signing out here would sign the others out;
+     - every table_name carries a cs_ prefix, and the pull filters on it server-side;
+     - never localStorage.clear().
+   Optional: signed out or offline, everything stays on this device.
+   Card states, offers and settings all change, so each carries an `at` stamp and
+   the newest wins. Card states are never deleted (a cleared card keeps its `at`),
+   offers are: the ledger (id -> at last pushed) turns a vanished offer into a tombstone.
+   The deal being built is per-device on purpose. */
+const SUPA_URL = 'https://tocczuoekymnvlevxdke.supabase.co';
+const SUPA_ANON = 'sb_publishable_TmZptCMDbuGpccsABC3lhQ_QV9UJJV4';
+const AUTH_KEY = 'cs_auth_v1', SYNC_KEY = 'cs_sync_v1';
+const T_CARD = 'cs_cards', T_OFFER = 'cs_offers', T_SET = 'cs_settings';
+const SYNC_TABLES = [T_CARD, T_OFFER, T_SET];
+const EPOCH = '1970-01-01T00:00:00Z';
+const stamp = () => new Date().toISOString();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const loadLS = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch (e) { return fb; } };
+let AU = loadLS(AUTH_KEY, null);
+let SY = loadLS(SYNC_KEY, null);
+if (!SY || typeof SY !== 'object') SY = {cursor: EPOCH, ledger: {}, device: uid(), lastSync: ''};
+if (!SY.device) SY.device = uid();
+if (!SY.ledger || typeof SY.ledger !== 'object') SY.ledger = {};
+if (!SY.cursor) SY.cursor = EPOCH;
+let syncing = false, syncT = null, syncErr = '';
+const persistSY = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); } catch (e) {} };
+const signedIn = () => !!(AU && AU.refresh && AU.uid);
+function setAuth(a) { AU = a; if (a) localStorage.setItem(AUTH_KEY, JSON.stringify(a)); else localStorage.removeItem(AUTH_KEY); }
+function signOutLocal() { setAuth(null); SY.cursor = EPOCH; SY.ledger = {}; SY.lastSync = ''; syncErr = ''; persistSY(); paintSync(); }
+function scheduleSync() { if (!signedIn()) return; clearTimeout(syncT); syncT = setTimeout(() => syncNow(true), 2000); }
+
+async function authPost(grant, body) {
+  const r = await fetch(SUPA_URL + '/auth/v1/token?grant_type=' + grant, {method: 'POST',
+    headers: {'apikey': SUPA_ANON, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.error || ('HTTP ' + r.status));
+  return j;
+}
+function storeToken(j, fb) {
+  setAuth({access: j.access_token, refresh: j.refresh_token || (fb && fb.refresh),
+    exp: Date.now() + ((j.expires_in || 3600) * 1000),
+    uid: (j.user && j.user.id) || (fb && fb.uid),
+    email: (j.user && j.user.email) || (fb && fb.email) || ''});
+}
+async function signIn(email, password) { storeToken(await authPost('password', {email, password}), null); }
+async function refreshAuth() {
+  if (!AU || !AU.refresh) throw new Error('Not signed in');
+  storeToken(await authPost('refresh_token', {refresh_token: AU.refresh}), AU);
+}
+async function rest(path, opts, retried) {
+  if (!retried && AU && AU.exp && AU.exp - Date.now() < 60000) await refreshAuth();
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({'apikey': SUPA_ANON, 'Authorization': 'Bearer ' + (AU ? AU.access : ''),
+    'Content-Type': 'application/json'}, (opts && opts.headers) || {});
+  const r = await fetch(SUPA_URL + '/rest/v1/' + path, o);
+  if ((r.status === 401 || r.status === 403) && !retried) { await refreshAuth(); return rest(path, opts, true); }
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 140));
+  return r;
+}
+
+function localRows() {
+  const m = {};
+  m[T_CARD] = Object.entries(S.c).map(([id, v]) => ({id, sig: v.at || '-', data: v}));
+  m[T_OFFER] = S.offers.map(o => ({id: o.id, sig: o.at || '-', data: o}));
+  m[T_SET] = S.setAt ? [{id: 'settings', sig: S.setAt, data: {at: S.setAt, v: S.set}}] : [];
+  return m;
+}
+function ledgerOf(t) { const L = SY.ledger[t]; return (L && typeof L === 'object' && !Array.isArray(L)) ? L : (SY.ledger[t] = {}); }
+async function pushLocal() {
+  const lr = localRows(), rows = [];
+  SYNC_TABLES.forEach(t => {
+    const L = ledgerOf(t), here = {};
+    (lr[t] || []).forEach(r => { here[r.id] = 1;
+      if (L[r.id] !== r.sig) rows.push({user_id: AU.uid, device_id: SY.device, table_name: t, record_id: r.id, data: r.data, deleted: false}); });
+    if (t === T_OFFER) Object.keys(L).forEach(id => { if (!here[id])
+      rows.push({user_id: AU.uid, device_id: SY.device, table_name: t, record_id: id, data: null, deleted: true}); });
+  });
+  for (let i = 0; i < rows.length; i += 200)
+    await rest('sync_records?on_conflict=user_id,table_name,record_id',
+      {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(rows.slice(i, i + 200))});
+  // only now that the server has them does the ledger move
+  const next = {}; SYNC_TABLES.forEach(t => { next[t] = {}; (lr[t] || []).forEach(r => next[t][r.id] = r.sig); });
+  SY.ledger = next; persistSY();
+  return rows.length;
+}
+
+/* network data gets the same suspicion as anything typed in */
+const isStr = x => typeof x === 'string';
+const fin = x => x !== '' && x != null && Number.isFinite(+x);
+function cleanCard(v) {
+  if (!v || typeof v !== 'object') return null;
+  const o = {at: isStr(v.at) ? v.at : ''};
+  if (['grade', 'ebay', 'keep', 'show'].includes(v.tag)) o.tag = v.tag;
+  if (['NM', 'LP', 'MP', 'HP', 'DMG'].includes(v.cond)) o.cond = v.cond;
+  if (fin(v.walk) && +v.walk > 0) o.walk = +v.walk;
+  if (Array.isArray(v.sold)) {
+    const sold = v.sold.filter(x => x && fin(x.p) && fin(x.q) && +x.q > 0).slice(0, 50)
+      .map(x => ({p: +x.p, q: Math.round(+x.q), d: isStr(x.d) ? x.d.slice(0, 10) : ''}));
+    if (sold.length) o.sold = sold;
+  }
+  return o;
+}
+function cleanOffer(o) {
+  if (!o || !isStr(o.id) || !isStr(o.who) || !o.items || typeof o.items !== 'object' || !Array.isArray(o.hist)) return null;
+  const items = {};
+  Object.entries(o.items).forEach(([k, n]) => { if (fin(n) && +n > 0) items[k] = Math.round(+n); });
+  const hist = o.hist.filter(h => h && fin(h.p) && fin(h.t)).slice(0, 50).map(h => ({p: +h.p, t: +h.t}));
+  if (!hist.length) return null;
+  return {id: o.id, who: o.who.slice(0, 80), note: isStr(o.note) ? o.note.slice(0, 200) : '', items, hist,
+    status: ['open', 'took', 'passed'].includes(o.status) ? o.status : 'open', t: fin(o.t) ? +o.t : hist[0].t, at: isStr(o.at) ? o.at : ''};
+}
+/* Merge one remote row. Returns true only if local data actually changed. */
+function applyRemote(row) {
+  const t = row.table_name, id = row.record_id, d = row.data, L = ledgerOf(t);
+  if (t === T_CARD) {
+    if (row.deleted) return false;                          // card states are never deleted
+    const x = cleanCard(d); if (!x) return false;
+    if (S.c[id] && (S.c[id].at || '') >= x.at) return false;
+    S.c[id] = x; L[id] = x.at || '-'; return true;
+  }
+  if (t === T_OFFER) {
+    const i = S.offers.findIndex(o => o.id === id);
+    if (row.deleted) { if (i < 0) return false; S.offers.splice(i, 1); delete L[id]; if (deal.from === id) deal.from = null; return true; }
+    const x = cleanOffer(d); if (!x || x.id !== id) return false;
+    if (i >= 0 && (S.offers[i].at || '') >= x.at) return false;
+    if (i >= 0) S.offers[i] = x; else S.offers.push(x);
+    L[id] = x.at || '-'; return true;
+  }
+  if (t === T_SET) {
+    if (row.deleted || !d || !d.v || typeof d.v !== 'object') return false;
+    if ((d.at || '') <= (S.setAt || '')) return false;
+    Object.keys(DEF).forEach(k => { const v = d.v[k];
+      if (k === 'hiFee') { if (v === '' || fin(v)) S.set.hiFee = v === '' ? '' : +v; }
+      else if (fin(v)) S.set[k] = +v; });
+    S.setAt = d.at; L.settings = d.at; return true;
+  }
+  return false;
+}
+async function pullRemote() {
+  const cursor = SY.cursor || EPOCH;
+  let maxSeen = cursor, changed = 0;
+  for (let off = 0; ; off += 500) {
+    const q = 'sync_records?select=table_name,record_id,data,updated_at,deleted'
+      + '&table_name=in.(' + SYNC_TABLES.join(',') + ')'
+      + '&updated_at=gt.' + encodeURIComponent(cursor)
+      + '&or=(device_id.is.null,device_id.neq.' + encodeURIComponent(SY.device) + ')'
+      + '&order=updated_at.asc&limit=500&offset=' + off;
+    const batch = await (await rest(q, {method: 'GET'})).json();
+    if (!Array.isArray(batch)) break;
+    batch.forEach(row => {
+      if (row.updated_at > maxSeen) maxSeen = row.updated_at;
+      if (!SYNC_TABLES.includes(row.table_name)) return;   // belt and braces; the server already filtered
+      if (applyRemote(row)) changed++;
+    });
+    if (batch.length < 500) break;
+  }
+  if (maxSeen > cursor) { SY.cursor = maxSeen; persistSY(); }
+  return changed;
+}
+async function syncNow(silent) {
+  if (!signedIn()) { if (!silent) openSync(); return; }
+  if (syncing) return;
+  if (!navigator.onLine) { syncErr = 'Offline. Your changes are saved here and sync when you have signal.'; paintSync(); return; }
+  syncing = true; paintSync();
+  try {
+    const up = await pushLocal();
+    const down = await pullRemote();
+    SY.lastSync = stamp(); persistSY(); saveLS(); saveDeal(); syncErr = '';
+    if (down) {   // don't rebuild a card sheet someone is typing in
+      render();
+      const id = $('#sheet').dataset.id;
+      if (id && byId[id] && !$('#pane').contains(document.activeElement)) openCard(id);
+    }
+    if (!silent) syncErr = '';
+  } catch (e) {
+    syncErr = 'Sync failed: ' + String(e.message || e).slice(0, 80) + '. Your data is safe on this device.';
+  } finally {
+    syncing = false; paintSync();
+    if ($('#syncPane')) openSync();
+  }
+}
+function paintSync() {
+  const el = $('#sync');
+  let txt, cls = '';
+  if (!signedIn()) txt = 'This device only';
+  else if (syncing) txt = 'Syncing…';
+  else if (syncErr) { txt = navigator.onLine ? 'Sync problem' : 'Offline copy'; cls = ' err'; }
+  else if (SY.lastSync) { txt = 'Synced ' + new Date(SY.lastSync).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}); cls = ' ok'; }
+  else txt = 'Not synced yet';
+  el.className = 'sync' + cls;
+  el.innerHTML = '<i></i>' + esc(txt);
+}
+function openSync() {
+  const head = '<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Sync</h3><button class="icon" id="closeSheet">Close</button></div>';
+  $('#pane').innerHTML = `<div id="syncPane">${head}${signedIn()
+    ? `<p>Signed in as <b>${esc(AU.email)}</b>.<br><span class="note">${SY.lastSync ? 'Last synced ' + esc(new Date(SY.lastSync).toLocaleString()) : 'Not synced yet'}</span></p>
+       ${syncErr ? `<div class="warnbox">${esc(syncErr)}</div>` : ''}
+       <p class="note">Your tags, conditions, walk-aways, sales, offers and fee settings sync between your phone and laptop. The deal you're building stays on this device.</p>
+       <div class="btns"><button class="btn pri" id="syncNowBtn">${syncing ? 'Syncing…' : 'Sync now'}</button><button class="btn" id="signOutBtn">Sign out</button></div>`
+    : `<p class="note">Same account as Workout, StrikeZone and TrebleMaker. Sign in on your phone and laptop and your tags, walk-aways, sales and offers follow you. Signed out, everything stays on this device and still works offline.</p>
+       <div class="controls" style="flex-direction:column;align-items:stretch">
+         <input id="siEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" placeholder="Email" style="height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 12px;background:var(--bg);font-size:16px">
+         <input id="siPass" type="password" autocomplete="current-password" placeholder="Password" style="height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 12px;background:var(--bg);font-size:16px">
+       </div>
+       <p class="note" id="siMsg">${esc(syncErr)}</p>
+       <div class="btns"><button class="btn pri" id="siGo">Sign in</button></div>`}</div>`;
+  $('#sheet').hidden = false; delete $('#sheet').dataset.id;
+}
+async function doSignIn() {
+  const e = ($('#siEmail') || {}).value, pw = ($('#siPass') || {}).value, msg = $('#siMsg');
+  if (!e || !pw) { msg.textContent = 'Enter your email and password.'; return; }
+  msg.textContent = 'Signing in…';
+  try {
+    await signIn(e.trim(), pw);
+    SY.cursor = EPOCH; SY.ledger = {}; persistSY(); syncErr = '';
+    openSync(); await syncNow(false);
+  } catch (x) { msg.textContent = 'Sign-in failed: ' + String(x.message || x).slice(0, 80); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && signedIn()) syncNow(true); });
+window.addEventListener('online', () => { if (signedIn()) syncNow(true); });
+
+/* ---------- card math ---------- */
+const st = c => S.c[c.id] || {};
+const cond = c => st(c).cond || c.cond;
+const mid = s => s.med != null ? s.med : (s.lo + s.hi) / 2;
+const RAWG = ['NM', 'LP', 'MP', 'Raw', 'HP/DMG', 'Both halves'];
+const salesOf = (c, g) => ((c.r && c.r.sales) || []).filter(s => s.g === g);
+const wavg = e => { const w = e.reduce((a, s) => a + (s.n || 1), 0); return e.reduce((a, s) => a + mid(s) * (s.n || 1), 0) / w; };
+function market(c) {
+  const cd = cond(c);
+  if (c.mkt && cd === c.cond) {  // built from individual sales, recent first (tools/build.py)
+    const k = c.mkt;
+    return {v: k.v, lo: k.lo, hi: k.hi, src: 'sold', label: `${k.basis} (${k.n})`, recent: k.recent, recentFrom: k.recent_from};
+  }
+  let e = salesOf(c, cd), label = cd + ' sold';
+  const nOf = a => a.reduce((x, s) => x + (s.n || 1), 0);
+  if (!e.length) { e = salesOf(c, 'Raw'); label = 'sold, cond. not logged'; }
+  else if (nOf(e) < 3 && salesOf(c, 'Raw').length) { e = [...e, ...salesOf(c, 'Raw')]; label = cd + ' + unlabelled raw sold'; }
+  if (e.length) return {v: wavg(e), lo: Math.min(...e.map(s => s.lo)), hi: Math.max(...e.map(s => s.hi)), src: 'sold', label};
+  if (c.app) return {v: c.app, src: 'app', label: 'TCG app price'};
+  return {v: null, src: null, label: 'no price'};
+}
+function graded(c, g) {
+  const e = salesOf(c, g);
+  // conservative: the lower of the median and the latest sale (many prices peaked in Oct 2026)
+  return e.length ? {v: Math.min(...e.map(s => s.last && s.last.p != null ? Math.min(mid(s), s.last.p) : mid(s))), all: e} : null;
+}
+function fee(v) {
+  const s = S.set;
+  if (v <= +s.bulkCap) return {f: +s.bulkFee, t: 'PSA Bulk'};
+  if (v <= +s.stdCap) return {f: +s.stdFee, t: 'PSA Standard'};
+  return {f: s.hiFee === '' ? null : +s.hiFee, t: 'higher PSA tier'};
+}
+const net = v => v * (1 - S.set.ebay / 100) - S.set.ship;
+function gain(c, g) {
+  const m = market(c), gv = graded(c, g);
+  if (!gv || m.v == null) return null;
+  const f = fee(gv.v);
+  return {raw: m.v, gv: gv.v, fee: f, rawNet: net(m.v), gNet: net(gv.v) - (f.f || 0), d: net(gv.v) - (f.f || 0) - net(m.v)};
+}
+const status = c => !c.r ? 'none' : c.r.status;
+const soldQty = c => (st(c).sold || []).reduce((a, s) => a + s.q, 0);
+const left = c => c.qty - soldQty(c);
+
+/* ---------- shared bits ---------- */
+// newest 3 raw sales vs the price shown; only flagged at 15%+ either way
+function trend(c) {
+  const m = market(c);
+  if (m.src !== 'sold' || !m.recent || !m.v) return null;
+  const r = m.recent / m.v;
+  return r >= 1.15 || r <= 0.85 ? {p: m.recent, up: r > 1, from: m.recentFrom} : null;
+}
+function chips(c) {
+  const t = st(c).tag, out = [];
+  if (c.flag) out.push(`<span class="chip flag">⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}</span>`);
+  if (c.pile && c.pile !== '$20+ single') out.push(`<span class="chip pile">${esc(c.pile)} pile</span>`);
+  if (t && t !== 'show') out.push(`<span class="chip t">${esc((TAGS.find(x => x[0] === t) || [, t])[1])}</span>`);
+  if (c.hunch) out.push('<span class="chip h">Hunch list</span>');
+  if (status(c) === 'prelim') out.push('<span class="chip">Prelim research</span>');
+  if (status(c) === 'done') out.push(`<span class="chip">Researched${c.r.checked ? ' ' + esc(c.r.checked.slice(5)) : ''}</span>`);
+  const tr = trend(c);
+  if (tr) out.push(`<span class="chip ${tr.up ? 'up' : 'dn'}">Recent ${money(tr.p)} ${tr.up ? '↑' : '↓'}</span>`);
+  if (c.r && c.r.warn) out.push('<span class="chip w">Check note</span>');
+  if (soldQty(c)) out.push(`<span class="chip">Sold ${soldQty(c)}/${c.qty}</span>`);
+  return out.length ? `<span class="chips">${out.join('')}</span>` : '';
+}
+function rowHTML(c, right) {
+  const m = market(c);
+  return `<button class="row${left(c) <= 0 ? ' sold' : ''}${deal.items[c.id] ? ' sel' : ''}" data-open="${esc(c.id)}">
+    <span class="nm"><b>${esc(c.name)}</b><small>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)}</small>${chips(c)}</span>
+    <span class="q">${esc(cond(c))}${c.qty > 1 ? ' ×' + c.qty : ''}</span>
+    ${right || `<span class="val"><b>${money(m.v)}</b><small>${esc(m.src === 'sold' ? 'sold comps' : m.src === 'app' ? 'TCG app price' : '')}</small>${m.src === 'sold' && c.app ? `<small class="tcg">TCG ${money(c.app)}</small>` : ''}</span>`}
+  </button>`;
+}
+// group filter: all, unsold, flagged, a pile ("p:<name>"), sold
+function inGroup(c, g) {
+  if (!g || g === 'all') return true;
+  if (g === 'flag') return !!c.flag;
+  if (g === 'sold') return soldQty(c) > 0;
+  if (g === 'unsold') return left(c) > 0;
+  if (g.startsWith('p:')) return c.pile === g.slice(2);
+  return true;
+}
+function groupOpts(extra) {
+  const n = g => D.cards.filter(c => inGroup(c, g)).reduce((a, c) => a + c.qty, 0);
+  const piles = (D.piles || []).filter(p => n('p:' + p));
+  return [...extra, ['flag', 'Flagged'], ...piles.map(p => ['p:' + p, p === '$20+ single' ? '$20+ singles' : p + ' pile'])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)} (${n(v)})</option>`).join('');
+}
+const matchQ = (c, q) => !q || (c.name + ' ' + c.set + ' ' + c.num + ' ' + c.print).toLowerCase().includes(q);
+
+/* ---------- Collection ---------- */
+function renderCol() {
+  const q = $('#colQ').value.trim().toLowerCase(), sort = $('#colSort').value, tg = $('#colTag').value, grp = $('#colGrp').value;
+  const all = D.cards;
+  const totalCards = all.reduce((a, c) => a + c.qty, 0);
+  const appVal = all.reduce((a, c) => a + (c.app || 0) * c.qty, 0);
+  const twenty = all.filter(c => (c.app || 0) >= 20);
+  const flagged = all.filter(c => c.flag);
+  $('#colFigs').innerHTML = [
+    [totalCards, 'cards on the show list'], [money(appVal), 'TCG app value'],
+    [twenty.reduce((a, c) => a + c.qty, 0), '$20+ singles'],
+    [flagged.reduce((a, c) => a + c.qty, 0), 'flagged: check before selling']
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  let list = all.filter(c => matchQ(c, q) && inGroup(c, grp));
+  if (tg === 'none') list = list.filter(c => !st(c).tag);
+  else if (tg === 'sold') list = list.filter(c => soldQty(c));
+  else if (tg) list = list.filter(c => st(c).tag === tg);
+  const k = c => { const g = gain(c, 'PSA 8'); return g ? g.d : -1e9; };
+  if (sort === 'val') list.sort((a, b) => (market(b).v || 0) - (market(a).v || 0));
+  else if (sort === 'gap') list.sort((a, b) => k(b) - k(a));
+  else list.sort((a, b) => a.name.localeCompare(b.name));
+  const sub = list.reduce((a, c) => a + c.qty, 0), subV = list.reduce((a, c) => a + (market(c).v || 0) * c.qty, 0);
+  $('#colList').innerHTML = list.length ? `<p class="note">${sub} card${sub === 1 ? '' : 's'} · ${money(subV)} market</p>` + list.map(c => rowHTML(c)).join('') : '<p class="empty">No cards match.</p>';
+}
+
+/* ---------- If graded ---------- */
+function renderGrade() {
+  $('#gradeSeg').innerHTML = GRADES.map(g => `<button data-grade="${g}" aria-pressed="${g === grade}">${g}</button>`).join('');
+  const pool = D.cards.filter(c => (c.app || 0) >= 20 || c.r);
+  const rows = pool.map(c => ({c, g: gain(c, grade)}));
+  const have = rows.filter(r => r.g);
+  const rawSum = have.reduce((a, r) => a + r.g.raw * r.c.qty, 0), gSum = have.reduce((a, r) => a + r.g.gv * r.c.qty, 0);
+  const dSum = have.reduce((a, r) => a + r.g.d * r.c.qty, 0);
+  $('#gradeFigs').innerHTML = [
+    [have.length + ' / ' + pool.length, 'cards with ' + grade + ' sales found'],
+    [money(rawSum), 'raw value of those'], [money(gSum), 'if all came back ' + grade],
+    [money(dSum), 'extra after grading + eBay fees']
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('#gradeNote').textContent = `Graded value is the lower of the median and the latest ${grade} sale, since many prices peaked in Oct 2026 and are falling. Net = sale minus ${S.set.ebay}% eBay fees and $${S.set.ship} shipping, minus the grading fee. Cards with no ${grade} sales say so; nothing is estimated.`;
+  have.sort((a, b) => b.g.d - a.g.d);
+  const none = rows.filter(r => !r.g).sort((a, b) => (b.c.app || 0) - (a.c.app || 0));
+  $('#gradeList').innerHTML = have.map(({c, g}) => rowHTML(c, `<span class="val"><b class="${g.d >= 0 ? 'pos' : 'neg'}">${g.d >= 0 ? '+' : ''}${money(g.d)}</b><small>${money(g.raw)} raw → ${money(g.gv)}</small><small>${esc(g.fee.t)}${g.fee.f == null ? ' (fee not set)' : ''}</small></span>`)).join('')
+    + (none.length ? `<h4>No ${esc(grade)} sales found yet (${none.length})</h4>` + none.map(({c}) => rowHTML(c, `<span class="val"><b class="na">—</b><small>${status(c) === 'none' ? 'not researched' : 'no ' + esc(grade) + ' sales'}</small></span>`)).join('') : '');
+}
+
+/* ---------- Show / deal check ---------- */
+function dealCards() { return Object.entries(deal.items).map(([id, n]) => ({c: byId[id], n})).filter(x => x.c); }
+function dealCalc() {
+  const items = dealCards();
+  const basis = deal.basis;
+  const val = c => basis === 'tcg' ? (c.app || market(c).v) : market(c).v;
+  const lines = items.map(({c, n}) => ({c, n, v: (val(c) || 0) * n, walk: st(c).walk != null ? st(c).walk * n : null}));
+  const total = lines.reduce((a, l) => a + l.v, 0);
+  const walkSet = lines.filter(l => l.walk != null).length;
+  const walkSum = lines.length && walkSet === lines.length ? lines.reduce((a, l) => a + l.walk, 0) : null;
+  const offer = parseFloat(String(deal.offer).replace(/[$,]/g, ''));
+  return {lines, total, walkSum, walkSet, offer: isFinite(offer) && offer > 0 ? offer : null, appTotal: items.reduce((a, {c, n}) => a + (c.app || 0) * n, 0), soldTotal: items.reduce((a, {c, n}) => a + (market(c).v || 0) * n, 0)};
+}
+function verdict(p, belowWalk) {
+  if (belowWalk) return ['Below your walk-away', 'neg'];
+  if (p < .5) return ['Lowball', 'neg'];
+  if (p < .65) return ['Typical dealer range', 'warn'];
+  if (p < .8) return ['Good offer', 'pos'];
+  return ['Strong offer', 'pos'];
+}
+/* ---------- saved offers ---------- */
+const fmtT = t => new Date(t).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'});
+const lastP = o => o.hist[o.hist.length - 1].p;
+const lastT = o => o.hist[o.hist.length - 1].t;
+const findOffer = id => S.offers.find(o => o.id === id);
+function offerCalc(o) {
+  const lines = Object.entries(o.items).map(([id, n]) => ({c: byId[id], n})).filter(x => x.c).map(x => ({...x, v: (market(x.c).v || 0) * x.n}));
+  const total = lines.reduce((a, l) => a + l.v, 0), p = lastP(o);
+  lines.forEach(l => { l.split = total ? p * l.v / total : null; l.per = l.split != null ? l.split / l.n : null; });
+  return {lines, total, p, pct: total ? p / total : null};
+}
+function bestMap() { // per card: every open offer's implied price per copy
+  const m = {};
+  S.offers.filter(o => o.status === 'open').forEach(o => offerCalc(o).lines.forEach(l => { if (l.per != null) (m[l.c.id] = m[l.c.id] || []).push({o, per: l.per}); }));
+  Object.values(m).forEach(a => a.sort((x, y) => y.per - x.per));
+  return m;
+}
+const touch = () => { S.updated = Date.now(); saveLS(); scheduleSync(); };
+function markSold(lines, offer, total) {
+  lines.forEach(l => { const c = l.c; S.c[c.id] = {...(S.c[c.id] || {}), sold: [...(st(c).sold || []), {p: Math.round(offer * l.v / total * 100) / 100, q: l.n, d: today()}], at: stamp()}; });
+}
+function saveOffer(asNew) {
+  const k = dealCalc(), who = $('#whoIn').value.trim(), note = $('#noteIn').value.trim(), msg = $('#saveOffer');
+  if (!k.offer) { $('#offerIn').focus(); msg.textContent = 'Enter their offer first'; return; }
+  if (!who) { $('#whoIn').focus(); msg.textContent = 'Add a dealer name or table #'; return; }
+  const now = Date.now();
+  let o = !asNew && deal.from && findOffer(deal.from);
+  if (o) {
+    Object.assign(o, {who, note, items: {...deal.items}, status: 'open'});
+    if (lastP(o) !== k.offer) o.hist.push({p: k.offer, t: now});
+  } else {
+    o = {id: 'o' + now.toString(36), who, note, items: {...deal.items}, hist: [{p: k.offer, t: now}], status: 'open', t: now};
+    S.offers.push(o);
+  }
+  o.at = stamp();
+  deal.from = o.id; deal.who = who; deal.note = note; saveDeal(); touch(); render();
+  $('#saveOffer').textContent = 'Saved ✓';
+}
+function loadOffer(id) {
+  const o = findOffer(id); if (!o) return;
+  deal = {items: {...o.items}, offer: String(lastP(o)), basis: 'sold', from: o.id, who: o.who, note: o.note || ''};
+  $('#whoIn').value = deal.who; $('#noteIn').value = deal.note;
+  saveDeal(); tab = 'show'; render(); window.scrollTo(0, 0);
+}
+function clearDeal() {
+  deal = {items: {}, offer: '', basis: deal.basis, from: null, who: '', note: ''};
+  $('#whoIn').value = ''; $('#noteIn').value = ''; saveDeal();
+}
+function renderOff() {
+  const q = $('#offQ').value.trim().toLowerCase(), scope = $('#offScope').value, best = bestMap();
+  const open = S.offers.filter(o => o.status === 'open');
+  const took = S.offers.filter(o => o.status === 'took');
+  $('#offFigs').innerHTML = [
+    [open.length, 'open offers'], [new Set(open.map(o => o.who.toLowerCase())).size, 'dealers'],
+    [Object.keys(best).length, 'cards under offer'], [took.length, 'offers taken']
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  let list = [...S.offers].sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || lastT(b) - lastT(a));
+  if (scope === 'open') list = list.filter(o => o.status === 'open');
+  if (q) list = list.filter(o => (o.who + ' ' + (o.note || '') + ' ' + Object.keys(o.items).map(id => (byId[id] || {}).name || '').join(' ')).toLowerCase().includes(q));
+  $('#offList').innerHTML = list.length ? list.map(o => {
+    const k = offerCalc(o), [vt, vc] = k.pct != null ? verdict(k.pct, false) : ['', 'na'];
+    const isOpen = o.status === 'open';
+    const rows = k.lines.map(l => {
+      const b = best[l.c.id], ch = [];
+      if (isOpen && b && b.length > 1) ch.push(b[0].o.id === o.id ? '<span class="chip best">Best offer</span>' : `<span class="chip">Higher at ${esc(b[0].o.who)}: ${money(b[0].per)}</span>`);
+      if (isOpen && left(l.c) < l.n) ch.push('<span class="chip bad">Already sold</span>');
+      return `<tr><td><b>${esc(l.c.name)}</b>${l.n > 1 ? ' ×' + l.n : ''}<br><span class="note">${esc(l.c.num)} · ${esc(cond(l.c))}</span>${ch.length ? '<span class="chips">' + ch.join('') + '</span>' : ''}</td><td class="n">${money(l.v)}</td><td class="n">${money(l.split)}</td></tr>`;
+    }).join('');
+    const hist = o.hist.length > 1 ? `<p class="note">${o.hist.map(h => `${money(h.p)} (${esc(fmtT(h.t))})`).join(' → ')}</p>` : '';
+    const st8 = o.status === 'took' ? '<span class="chip t">Took it</span>' : o.status === 'passed' ? '<span class="chip">Passed</span>' : '';
+    return `<article class="oc${isOpen ? '' : ' closed'}">
+      <header><div><h3>${esc(o.who)}</h3><span class="note">${o.note ? esc(o.note) + ' · ' : ''}${k.lines.reduce((a, l) => a + l.n, 0)} cards · ${esc(fmtT(lastT(o)))}</span> ${st8}</div>
+      <div class="amt"><b>${money(k.p)}</b><span class="${vc}">${pct(k.pct)} of ${money(k.total)}</span><br><span class="note ${vc}">${esc(vt)}</span></div></header>
+      ${hist}
+      <div class="tbl"><table><thead><tr><th>Card</th><th class="n">Market</th><th class="n">Their split</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="btns">${isOpen ? `<button class="btn pri" data-oload="${esc(o.id)}">Open in deal check</button><button class="btn" data-otook="${esc(o.id)}">Took it</button><button class="btn" data-opass="${esc(o.id)}">Passed</button>` : `<button class="btn" data-oopen="${esc(o.id)}">Reopen</button>`}<button class="btn" data-odel="${esc(o.id)}">Delete</button></div>
+    </article>`;
+  }).join('') : `<p class="empty">${S.offers.length ? 'No offers match.' : 'No offers saved yet. On the Show tab, build a bundle, type what the dealer offered, add their name or table number and tap Save offer.'}</p>`;
+}
+
+function renderDeal() {
+  const k = dealCalc(), n = k.lines.reduce((a, l) => a + l.n, 0);
+  if (deal.from && !findOffer(deal.from)) deal.from = null;
+  const fo = deal.from && findOffer(deal.from);
+  $('#saveBox').hidden = !n;
+  if (document.activeElement !== $('#whoIn') && $('#whoIn').value !== (deal.who || '')) $('#whoIn').value = deal.who || '';
+  if (document.activeElement !== $('#noteIn') && $('#noteIn').value !== (deal.note || '')) $('#noteIn').value = deal.note || '';
+  $('#saveOffer').textContent = fo ? `Update ${fo.who}'s offer` : 'Save offer';
+  $('#saveNew').hidden = !fo;
+  document.querySelectorAll('#basisSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.basis === deal.basis));
+  if ($('#offerIn').value !== String(deal.offer || '')) $('#offerIn').value = deal.offer || '';
+  if (!n) {
+    $('#dealHead').innerHTML = '<p class="note">Tap the square beside any card to add it to the deal. One card checks a single offer; several check a bundle.</p>';
+    $('#meter').innerHTML = ''; $('#tiles').innerHTML = ''; $('#dealBody').innerHTML = ''; return;
+  }
+  const p = k.offer && k.total ? k.offer / k.total : null;
+  const below = k.offer != null && k.walkSum != null && k.offer < k.walkSum;
+  const [vt, vc] = p != null ? verdict(p, below) : ['Enter the offer', 'na'];
+  $('#dealHead').innerHTML = `${fo ? `<span class="from">Saved offer: ${esc(fo.who)} · first ${money(fo.hist[0].p)}</span>` : ''}<p class="note">${n} card${n > 1 ? 's' : ''} · market ${money(k.total)} (${deal.basis === 'tcg' ? 'TCG prices the dealer sees' : 'recent sold comps'})${deal.basis === 'sold' ? ' · TCG shows ' + money(k.appTotal) : ' · sold comps ' + money(k.soldTotal)}</p>
+    <div class="big ${vc}">${p != null ? pct(p) : '—'}</div><div class="verdict ${vc}">${esc(vt)}</div>`;
+  const X = v => Math.max(0, Math.min(100, v * 100));
+  const zones = [[0, 50, 'var(--bad)'], [50, 65, 'var(--warn)'], [65, 80, 'var(--good)'], [80, 100, 'var(--good)']];
+  $('#meter').innerHTML = `<div class="track">${zones.map(([a, b, col], i) => `<span style="width:${b - a}%;background:color-mix(in srgb,${col} ${i === 3 ? 55 : 28}%,transparent)"></span>`).join('')}</div>`
+    + [50, 60, 70, 80].map(t => `<div class="tick" style="left:${t}%"><em>${t}</em></div>`).join('')
+    + (k.walkSum != null && k.total ? `<div class="mark walk" style="left:${X(k.walkSum / k.total)}%"><b>walk ${money(k.walkSum)}</b></div>` : '')
+    + (p != null ? `<div class="mark" style="left:${X(p)}%"><b>${money(k.offer)}</b></div>` : '');
+  $('#tiles').innerHTML = [50, 60, 70, 80].map(t => `<button data-tile="${t}" class="${k.offer && Math.abs(k.offer - k.total * t / 100) < .5 ? 'on' : ''}"><em>${t}%</em><b>${money(k.total * t / 100)}</b></button>`).join('');
+  // breakdown + insights
+  const rows = k.lines.map(l => {
+    const share = k.offer && k.total ? k.offer * l.v / k.total : null;
+    return `<tr><td><b>${esc(l.c.name)}</b><br><span class="note">${esc(l.c.num)} · ${esc(cond(l.c))}</span>${l.c.qty > 1 ? `<br><button class="mini" data-dn="${esc(l.c.id)}" aria-label="One fewer">−</button> ×${l.n} <button class="mini" data-up="${esc(l.c.id)}" aria-label="One more">+</button>` : ''}</td>
+      <td class="n">${money(l.v)}</td><td class="n">${share != null ? money(share) : '—'}</td><td class="n">${l.walk != null ? money(l.walk) : '—'}</td>
+      <td><button class="mini" data-rm="${esc(l.c.id)}" aria-label="Remove">×</button></td></tr>`;
+  }).join('');
+  const ins = [];
+  const sorted = [...k.lines].sort((a, b) => b.v - a.v);
+  k.lines.forEach(l => {
+    const t = st(l.c).tag, g8 = gain(l.c, 'PSA 8'), why = [];
+    if (t === 'grade' || t === 'keep') why.push(`tagged ${t === 'grade' ? 'Grade' : 'Keep'}`);
+    if (l.c.hunch) why.push('on the hunch list');
+    if (l.c.flag) why.push('flagged (' + (FLAG[l.c.flag.kind] || 'flagged') + '): ' + l.c.flag.why.replace(/\.$/, ''));
+    if (g8 && g8.d > 25 && !l.c.flag) why.push(`a PSA 8 nets ${money(g8.d)} more than selling raw`);
+    if (status(l.c) === 'none' && (l.c.app || 0) >= 50) why.push('not researched yet');
+    if (why.length) ins.push(`<b>Consider pulling ${esc(l.c.name)}</b>: ${esc(why.join(', '))}.`);
+  });
+  if (k.offer && sorted.length > 1) {
+    const top = sorted[0], rest = k.total - top.v, tgt = S.set.target / 100;
+    const eff = k.offer - rest * tgt;
+    ins.push(`If the rest is worth ${S.set.target}% to the dealer (${money(rest * tgt)}), they are paying <b>${money(eff)}</b> for ${esc(top.c.name)} — ${pct(top.v ? eff / top.v : null)} of its ${money(top.v)}.`);
+    ins.push(`Without ${esc(top.c.name)}, a proportional offer for the rest is ${money(k.offer * rest / k.total)}.`);
+  }
+  const others = bestMap();
+  k.lines.forEach(l => {
+    const o = (others[l.c.id] || []).filter(x => x.o.id !== deal.from);
+    if (o.length) ins.push(`Other offers for <b>${esc(l.c.name)}</b>: ${o.slice(0, 3).map(x => `${esc(x.o.who)} ${money(x.per)}`).join(', ')} (their split, per card).`);
+  });
+  if (k.lines.some(l => market(l.c).src === 'app')) ins.push('Some cards have no sold comps yet, so their market uses the TCG app price.');
+  if (k.walkSet && k.walkSum == null) ins.push(`Walk-away is set for ${k.walkSet} of ${k.lines.length} cards, so the bundle has no walk-away line yet.`);
+  const counter = Math.ceil(Math.max(k.total * S.set.target / 100, k.walkSum || 0) / 5) * 5;
+  const counterTxt = k.offer && k.offer >= counter
+    ? `<p><b>The offer is at or above your ${S.set.target}% target${k.walkSum ? ' and walk-away' : ''}.</b></p>`
+    : `<p><b>Counter:</b> ${money(counter)} <span class="note">(${S.set.target}% of market${k.walkSum ? ' or your walk-away total, whichever is higher' : ''})</span></p>`;
+  $('#dealBody').innerHTML = `
+    ${counterTxt}
+    <div class="tbl"><table><thead><tr><th>Card</th><th class="n">Market</th><th class="n">Offer split</th><th class="n">Walk</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${ins.length ? `<ul class="ins">${ins.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <div class="btns">${k.offer ? `<button class="btn pri" id="sellDeal">Mark sold at ${money(k.offer)}</button>` : ''}<button class="btn" id="clearDeal">Clear deal</button></div>`;
+}
+function renderShow() {
+  const q = $('#showQ').value.trim().toLowerCase(), scope = $('#showScope').value;
+  let list = D.cards.filter(c => matchQ(c, q) && inGroup(c, scope) && (scope === 'sold' || left(c) > 0));
+  list.sort((a, b) => (market(b).v || 0) - (market(a).v || 0));
+  const pileCards = scope.startsWith('p:') && scope !== 'p:$20+ single' ? D.cards.filter(c => inGroup(c, scope) && left(c) > 0) : [];
+  $('#pileAdd').hidden = !pileCards.length;
+  if (pileCards.length) {
+    const inDeal = pileCards.every(c => deal.items[c.id]);
+    const nf = pileCards.filter(c => c.flag).length;
+    $('#pileAdd').innerHTML = `<button class="btn pri" data-pileadd="${esc(scope)}">${inDeal ? 'Remove whole pile from deal' : `Add whole pile to deal (${pileCards.reduce((a, c) => a + left(c), 0)} cards)`}</button>${nf ? `<span class="note" style="align-self:center">${nf} flagged card${nf > 1 ? 's' : ''} in this pile</span>` : ''}`;
+  }
+  const sold = D.cards.flatMap(c => (st(c).sold || []).map(s => ({...s, c})));
+  const showCards = D.cards;
+  $('#showFigs').innerHTML = [
+    [showCards.reduce((a, c) => a + left(c), 0), 'show cards left'],
+    [money(showCards.reduce((a, c) => a + (market(c).v || 0) * left(c), 0)), 'their market value'],
+    [sold.reduce((a, s) => a + s.q, 0), 'cards sold'], [money(sold.reduce((a, s) => a + s.p, 0)), 'cash taken in']
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('#showList').innerHTML = list.length ? list.map(c => `<div class="srow">${scope !== 'sold' ? `<button class="pick" data-pick="${esc(c.id)}" aria-pressed="${!!deal.items[c.id]}" aria-label="Add to deal">${deal.items[c.id] ? '✓' : '+'}</button>` : ''}${rowHTML(c, scope === 'sold' ? `<span class="val"><b>${money((st(c).sold || []).reduce((a, s) => a + s.p, 0))}</b><small>got ×${soldQty(c)}</small></span>` : '')}</div>`).join('')
+    : '<p class="empty">Nothing here.</p>';
+  renderDeal();
+}
+
+/* ---------- detail sheet ---------- */
+const query = c => (c.name.replace(/Delta Species - (\w+) Forme/, 'delta $1').replace(/\s*\(\d+\)/, '').replace(/ - .*$/, '').replace(/[()]/g, '') + ' ' + c.num + ' ' + c.set + (c.print.includes('Reverse') ? ' reverse holo' : '') + (c.print.includes('1st') ? ' 1st edition' : '')).replace(/\s+/g, ' ');
+function openCard(id) {
+  const c = byId[id]; if (!c) return;
+  const s = st(c), m = market(c), sales = (c.r && c.r.sales) || [];
+  const saleRow = x => `<td class="n">${x.med != null && x.lo !== x.hi ? `<b>${money(x.med)}</b><br><span class="note">${money(x.lo)}–${money(x.hi)}</span>` : x.lo === x.hi ? money(x.lo) : money(x.lo) + '–' + money(x.hi)}</td><td>${esc(x.n ? x.n + ' sale' + (x.n > 1 ? 's' : '') : '')}${x.date ? ' · ' + esc(x.date) : ''}${x.last && x.last.p != null ? `<br>Latest ${money(x.last.p)}${x.last.d ? ' on ' + esc(x.last.d) : ''}${x.med && x.last.p < x.med * .8 ? ' <span class="chip w">falling</span>' : x.med && x.last.p > x.med * 1.25 ? ' <span class="chip">rising</span>' : ''}` : ''}<br><span class="note">${/^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.src || 'source')}</a>` : esc(x.src || '')}${x.note ? ' · ' + esc(x.note) : ''}</span></td>`;
+  const rawRows = RAWG.map(g => { const e = salesOf(c, g); return e.length ? e.map(x => `<tr><td>${g === 'Raw' ? 'Raw (cond. n/a)' : esc(g)}</td>${saleRow(x)}</tr>`).join('') : (['NM', 'LP', 'MP'].includes(g) ? `<tr><td>${g}</td><td class="n na">—</td><td class="na">no sales found</td></tr>` : ''); }).join('');
+  const others = [...new Set(sales.map(x => x.g).filter(g => ![...RAWG, ...GRADES].includes(g)))];
+  const low = others.filter(g => /^PSA [1-4]$/.test(g)).sort(), rest = others.filter(g => !low.includes(g));
+  const gRows = [...low, ...GRADES, ...rest].map(g => { const e = salesOf(c, g); if (!e.length) return `<tr><td>${g}</td><td class="n na">—</td><td class="na">no sales found</td><td></td></tr>`;
+    const G = gain(c, g); return e.map((x, i) => `<tr><td>${g}</td>${saleRow(x)}<td class="n">${i === 0 && G ? `<b class="${G.d >= 0 ? 'pos' : 'neg'}">${G.d >= 0 ? '+' : ''}${money(G.d)}</b>` : ''}</td></tr>`).join(''); }).join('');
+  const Q = encodeURIComponent(query(c));
+  const pop = c.r && c.r.pop;
+  $('#pane').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(c.pile ? (c.pile === '$20+ single' ? '$20+ single' : c.pile + ' pile') : c.box)} · TCG ${c.pid}</span><button class="icon" id="closeSheet">Close</button></div>
+    <div class="slab"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
+      <div class="val"><b>${money(m.v)}</b><small>${esc(m.label)}</small>${m.src === 'sold' && m.lo !== m.hi ? `<small>${money(m.lo)}–${money(m.hi)}</small>` : ''}${m.recent ? `<small class="${trend(c) ? (trend(c).up ? 'pos' : 'neg') : ''}">Newest 3 sales: ${money(m.recent)}${m.recentFrom ? ' (since ' + esc(m.recentFrom.slice(5)) + ')' : ''}</small>` : ''}<small>TCG app ${money(c.app)}</small></div></div>
+    ${c.flag ? `<div class="flagbox"><b>⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}.</b> ${esc(c.flag.why)} Check it in hand before you sell it.</div>` : ''}
+    ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc(c.r.verdict_why || '')}<br><span class="note">This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows below.</span></div>` : ''}
+    ${c.r && c.r.warn ? `<div class="warnbox">${esc(c.r.warn)}</div>` : ''}
+    ${c.r && c.r.notes ? `<div class="warnbox" style="border-color:var(--ink)">${esc(c.r.notes)}</div>` : ''}
+    ${status(c) === 'done' ? `<p class="note">Researched ${esc(c.r.checked || '')}: sold prices only, exact version. A grade marked “no sales found” was searched and had none.</p>` : ''}
+    ${status(c) === 'prelim' ? '<p class="note">Preliminary: from earlier chat research whose sources were not logged. Verify before relying on it.</p>' : status(c) === 'none' ? '<p class="note"><b>Not researched yet.</b> Values below are the TCG app price only.</p>' : ''}
+    <h4>Tag</h4><div class="seg" id="tagSeg">${TAGS.map(([k, l]) => `<button data-tag="${k}" aria-pressed="${s.tag === k}">${l}</button>`).join('')}</div>
+    <h4>Your copy</h4>
+    <div class="controls">
+      <label class="field"><span>Condition${c.qty > 1 ? ' (' + c.qty + ' copies)' : ''}</span><select id="condSel" style="height:44px">${['NM', 'LP', 'MP', 'HP', 'DMG'].map(x => `<option ${cond(c) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="field"><span>Walk-away, per card ($)</span><input id="walkIn" inputmode="decimal" value="${s.walk != null ? s.walk : ''}" placeholder="not set"></label>
+    </div>
+    ${m.v ? `<div class="btns" style="margin-top:0">${[60, 65, 70].map(t => `<button class="btn" data-walk="${Math.round(m.v * t) / 100}">Walk = ${t}% (${money(m.v * t / 100)})</button>`).join('')}</div>` : ''}
+    <h4>Raw sold</h4><div class="tbl"><table><thead><tr><th>Cond.</th><th class="n">Sold</th><th>Sales / source</th></tr></thead><tbody>${rawRows}</tbody></table></div>
+    <h4>Graded sold</h4><div class="tbl"><table><thead><tr><th>Grade</th><th class="n">Sold</th><th>Sales / source</th><th class="n">Net vs raw</th></tr></thead><tbody>${gRows}</tbody></table></div>
+    <p class="note">PSA population: ${pop ? esc(`${pop.total ?? '?'} graded · ${pop.psa10 ?? '?'} PSA 10s${pop.psa9 != null ? ' · ' + pop.psa9 + ' PSA 9s' : ''} (${[pop.src, pop.asof].filter(Boolean).join(', ')})`) + (/^https:\/\//.test(pop.url || '') ? ` <a href="${esc(pop.url)}" target="_blank" rel="noopener">source</a>` : '') : 'not recorded yet'}.</p>
+    ${c.r && c.r.blocked && c.r.blocked.length ? `<p class="note">Couldn't read: ${esc([].concat(c.r.blocked).join(', '))}${Array.isArray(c.r.blocked) ? '.' : ''} Check those live if it matters.</p>` : ''}
+    ${(() => {
+      const os = S.offers.filter(o => o.items[c.id]).map(o => ({o, l: offerCalc(o).lines.find(l => l.c.id === c.id)})).sort((a, b) => (b.o.status === 'open') - (a.o.status === 'open') || (b.l.per || 0) - (a.l.per || 0));
+      return os.length ? `<h4>Offers with this card</h4><div class="tbl"><table><thead><tr><th>Dealer</th><th class="n">Per card</th><th class="n">Whole offer</th></tr></thead><tbody>${os.map(({o, l}) => `<tr><td><b>${esc(o.who)}</b>${o.status !== 'open' ? ` <span class="note">(${o.status === 'took' ? 'took it' : 'passed'})</span>` : ''}<br><span class="note">${Object.keys(o.items).length} cards · ${esc(fmtT(lastT(o)))}</span></td><td class="n">${money(l.per)}</td><td class="n">${money(lastP(o))}</td></tr>`).join('')}</tbody></table></div>` : '';
+    })()}
+    <h4>Look up live</h4>
+    <div class="links">
+      <a href="https://www.ebay.com/sch/i.html?_nkw=${Q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold (raw)</a>
+      <a href="https://www.ebay.com/sch/i.html?_nkw=${Q}%20PSA&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold PSA</a>
+      <a href="https://www.pricecharting.com/search-products?type=prices&q=${Q}" target="_blank" rel="noopener">PriceCharting</a>
+      <a href="https://www.tcgplayer.com/product/${encodeURIComponent(c.pid)}" target="_blank" rel="noopener">TCGplayer</a>
+      <a href="https://130point.com/sales/" target="_blank" rel="noopener">130point</a>
+    </div>
+    <p class="note">Search: ${esc(query(c))}</p>
+    <h4>Sold</h4>
+    ${(s.sold || []).map((x, i) => `<p>${x.q} sold for ${money(x.p)} on ${esc(x.d)} <button class="mini" data-unsell="${i}" aria-label="Undo sale">×</button></p>`).join('') || ''}
+    ${left(c) > 0 ? `<div class="offer"><label for="sellIn">Sold 1 for $</label><input id="sellIn" inputmode="decimal" style="width:7em;font-size:18px"><button class="btn pri" id="sellOne">Record sale</button></div>` : '<p class="note">All copies sold.</p>'}
+    <div class="btns"><button class="btn" id="toDeal">${deal.items[c.id] ? 'Remove from deal' : 'Add to deal'}</button></div>`;
+  $('#sheet').hidden = false; $('#sheet').dataset.id = id;
+}
+const closeSheet = () => { $('#sheet').hidden = true; delete $('#sheet').dataset.id; };
+
+/* ---------- state changes ---------- */
+function upd(id, patch) {
+  const cur = {...(S.c[id] || {}), ...patch};
+  Object.keys(cur).forEach(k => (cur[k] == null || cur[k] === '') && delete cur[k]);
+  cur.at = stamp(); S.c[id] = cur;   // kept even when cleared, so the clear syncs
+  S.updated = Date.now(); saveLS(); scheduleSync(); render();
+  if ($('#sheet').dataset.id === id) openCard(id);
+}
+const today = () => new Date().toISOString().slice(0, 10);
+function addSale(id, p, q) { const c = byId[id]; upd(id, {sold: [...(st(c).sold || []), {p: Math.round(p * 100) / 100, q, d: today()}]}); }
+function togglePick(id) { if (deal.items[id]) delete deal.items[id]; else deal.items[id] = 1; saveDeal(); render(); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-open]'); if (!t) return;
+  const d = t.dataset;
+  if (d.tab) { tab = d.tab; render(); window.scrollTo(0, 0); return; }
+  if (d.pick) return togglePick(d.pick);
+  if (d.pileadd) {
+    const cs = D.cards.filter(c => inGroup(c, d.pileadd) && left(c) > 0), all = cs.every(c => deal.items[c.id]);
+    cs.forEach(c => { if (all) delete deal.items[c.id]; else deal.items[c.id] = left(c); });
+    saveDeal(); return render();
+  }
+  if (d.bring) return upd(d.bring, {tag: st(byId[d.bring]).tag === 'show' ? null : 'show'});
+  if (d.open && !t.closest('#pane')) return openCard(d.open);
+  if (d.grade) { grade = d.grade; return render(); }
+  if (d.basis) { deal.basis = d.basis; saveDeal(); return render(); }
+  if (d.tile) { const k = dealCalc(); deal.offer = String(Math.round(k.total * d.tile) / 100); saveDeal(); return render(); }
+  if (d.rm) { delete deal.items[d.rm]; saveDeal(); return render(); }
+  if (d.up) { const c = byId[d.up]; deal.items[d.up] = Math.min(left(c) || c.qty, (deal.items[d.up] || 1) + 1); saveDeal(); return render(); }
+  if (d.dn) { deal.items[d.dn] = Math.max(1, (deal.items[d.dn] || 1) - 1); saveDeal(); return render(); }
+  const id = $('#sheet').dataset.id;
+  if (t.id === 'closeSheet') return closeSheet();
+  if (d.tag && id) return upd(id, {tag: st(byId[id]).tag === d.tag ? null : d.tag});
+  if (d.walk && id) return upd(id, {walk: +d.walk});
+  if (d.unsell && id) { const arr = [...(st(byId[id]).sold || [])]; arr.splice(+d.unsell, 1); return upd(id, {sold: arr.length ? arr : null}); }
+  if (t.id === 'sellOne' && id) { const p = parseFloat($('#sellIn').value.replace(/[$,]/g, '')); if (p > 0) addSale(id, p, 1); return; }
+  if (t.id === 'toDeal' && id) { togglePick(id); return openCard(id); }
+  if (t.id === 'clearDeal') { clearDeal(); return render(); }
+  if (t.id === 'saveOffer') return saveOffer(false);
+  if (t.id === 'saveNew') return saveOffer(true);
+  if (t.id === 'sellDeal') {
+    const k = dealCalc(); if (!k.offer || !k.total) return;
+    if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Tap again to confirm'; return; }
+    markSold(k.lines, k.offer, k.total);
+    const fo = deal.from && findOffer(deal.from);
+    if (fo) { if (lastP(fo) !== k.offer) fo.hist.push({p: k.offer, t: Date.now()}); fo.status = 'took'; fo.at = stamp(); }
+    touch(); clearDeal(); return render();
+  }
+  if (d.oload) return loadOffer(d.oload);
+  if (d.otook) {
+    const o = findOffer(d.otook); if (!o) return;
+    if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = `Mark ${money(lastP(o))} sold?`; return; }
+    const k = offerCalc(o); if (k.total) markSold(k.lines, k.p, k.total);
+    o.status = 'took'; o.at = stamp(); if (deal.from === o.id) clearDeal(); touch(); return render();
+  }
+  if (d.opass) { const o = findOffer(d.opass); if (o) { o.status = 'passed'; o.at = stamp(); touch(); render(); } return; }
+  if (d.oopen) { const o = findOffer(d.oopen); if (o) { o.status = 'open'; o.at = stamp(); touch(); render(); } return; }
+  if (d.odel) {
+    if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Tap again to delete'; return; }
+    S.offers = S.offers.filter(o => o.id !== d.odel); if (deal.from === d.odel) deal.from = null; saveDeal(); touch(); return render();
+  }
+  if (t.id === 'setBtn') return openSettings();
+  if (t.id === 'sync') return openSync();
+  if (t.id === 'siGo') return doSignIn();
+  if (t.id === 'syncNowBtn') return syncNow(false);
+  if (t.id === 'signOutBtn') { if (confirm('Sign out? Your data stays on this device.')) { signOutLocal(); openSync(); } return; }
+  if (t.id === 'saveSet') {
+    Object.keys(DEF).forEach(k => { const v = $('#s_' + k).value.trim(); S.set[k] = k === 'hiFee' ? (v === '' ? '' : +v) : (isFinite(+v) && v !== '' ? +v : DEF[k]); });
+    S.setAt = stamp(); S.updated = Date.now(); saveLS(); scheduleSync(); closeSheet(); return render();
+  }
+  if (t.id === 'barBtn') { tab = 'show'; render(); window.scrollTo(0, 0); }
+});
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); if (e.key === 'Enter' && e.target.id === 'siPass') doSignIn(); });
+document.addEventListener('change', e => {
+  const id = $('#sheet').dataset.id;
+  if (e.target.id === 'condSel' && id) upd(id, {cond: e.target.value === byId[id].cond ? null : e.target.value});
+  if (e.target.id === 'walkIn' && id) { const v = parseFloat(e.target.value.replace(/[$,]/g, '')); upd(id, {walk: v > 0 ? v : null}); }
+});
+['colQ', 'colSort', 'colTag', 'colGrp'].forEach(i => $('#' + i).addEventListener('input', renderCol));
+['showQ', 'showScope'].forEach(i => $('#' + i).addEventListener('input', renderShow));
+['offQ', 'offScope'].forEach(i => $('#' + i).addEventListener('input', renderOff));
+$('#whoIn').addEventListener('input', e => { deal.who = e.target.value; saveDeal(); });
+$('#noteIn').addEventListener('input', e => { deal.note = e.target.value; saveDeal(); });
+$('#offerIn').addEventListener('input', e => { deal.offer = e.target.value; saveDeal(); renderDeal(); paintBar(); });
+
+function openSettings() {
+  const f = (k, l, n) => `<label class="field"><span>${l}</span><input id="s_${k}" inputmode="decimal" value="${esc(S.set[k])}">${n ? `<small class="note">${n}</small>` : ''}</label>`;
+  $('#pane').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Fees and targets</h3><button class="icon" id="closeSheet">Close</button></div>
+    <div class="settings">
+    <h4>Selling on eBay</h4>${f('ebay', 'eBay fees (%)')}${f('ship', 'Shipping cost per sale ($)')}
+    <h4>Grading (verify current PSA prices)</h4>
+    ${f('bulkFee', 'PSA Bulk fee ($)', 'Needs Collectors Club, 15-card minimum, 50 cards/month.')}${f('bulkCap', 'PSA Bulk max declared value ($)')}
+    ${f('stdFee', 'PSA Standard fee ($)')}${f('stdCap', 'PSA Standard max declared value ($)', 'Check PSA’s current cap; edit if it differs.')}
+    ${f('hiFee', 'Fee above the Standard cap ($)', 'Blank = not set; those cards show “fee not set”.')}
+    <h4>At the show</h4>${f('target', 'Counter-offer target (% of market)')}
+    </div><div class="btns"><button class="btn pri" id="saveSet">Save</button></div>`;
+  $('#sheet').hidden = false; delete $('#sheet').dataset.id;
+}
+
+function paintBar() {
+  const n = Object.values(deal.items).reduce((a, b) => a + b, 0);
+  $('#bar').hidden = !n || tab === 'show';
+  if (n) { const k = dealCalc(), fo = deal.from && findOffer(deal.from); $('#barBtn').innerHTML = `<span>${fo ? esc(fo.who) + ' · ' : ''}${n} card${n > 1 ? 's' : ''} · ${money(k.total)}</span><span>Check offer →</span>`; }
+}
+function render() {
+  if (!D.cards.length) return;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab));
+  ['col', 'grade', 'show', 'off'].forEach(v => $('#v-' + v).hidden = v !== tab);
+  $('#ttl').firstChild.textContent = {col: 'Cards', grade: 'If graded', show: 'Show', off: 'Offers'}[tab];
+  $('#sub').textContent = `Card Show Desk · ${D.mode === 'show' ? 'show list' : 'whole collection'} · built ${D.built}`;
+  if (tab === 'col') renderCol(); else if (tab === 'grade') renderGrade(); else if (tab === 'show') renderShow(); else renderOff();
+  paintBar();
+}
+
+fetch('data.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  D = d; D.cards.forEach(c => byId[c.id] = c);
+  Object.keys(deal.items).forEach(id => { if (!byId[id]) delete deal.items[id]; });
+  $('#colGrp').innerHTML = groupOpts([['all', 'All cards']]);
+  $('#showScope').innerHTML = groupOpts([['unsold', 'All unsold']]) + `<option value="sold">Sold</option>`;
+  render();
+  if (signedIn()) syncNow(true);
+}).catch(err => { $('#sub').textContent = 'Could not load card data (' + err.message + '). Reload to try again.'; });
+paintSync();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
