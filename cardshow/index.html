@@ -161,13 +161,13 @@ details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointe
 </style>
 
 <header class="top"><div class="wrap">
-  <h1 id="ttl">Cards<small id="sub">Loading cards…</small></h1>
+  <h1 id="ttl">Show<small id="sub">Loading cards…</small></h1>
   <button class="sync" id="sync" aria-label="Sync settings"><i></i>This device</button>
   <button class="icon" id="setBtn" aria-label="Settings">Fees</button>
 </div></header>
 
 <main>
-  <section class="view wrap" id="v-col">
+  <section class="view wrap" id="v-col" hidden>
     <div class="figs" id="colFigs"></div>
     <div class="controls">
       <input type="search" id="colQ" placeholder="Search name, set or number" aria-label="Search cards">
@@ -185,7 +185,7 @@ details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointe
     <div class="list" id="gradeList"></div>
   </section>
 
-  <section class="view wrap" id="v-show" hidden>
+  <section class="view wrap" id="v-show">
     <div class="showgrid">
       <div class="deal" id="deal">
         <h2>Deal check</h2>
@@ -232,10 +232,10 @@ details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointe
 
 <div id="bar" hidden><button id="barBtn"></button></div>
 <nav class="tabs" aria-label="Views">
-  <button data-tab="col" aria-current="true">Cards</button>
-  <button data-tab="grade" aria-current="false">If graded</button>
-  <button data-tab="show" aria-current="false">Show</button>
+  <button data-tab="show" aria-current="true">Show</button>
   <button data-tab="off" aria-current="false">Offers</button>
+  <button data-tab="col" aria-current="false">Cards</button>
+  <button data-tab="grade" aria-current="false">If graded</button>
 </nav>
 <div id="sheet" hidden><div class="pane" id="pane" role="dialog" aria-modal="true"></div></div>
 
@@ -255,7 +255,7 @@ const LS = 'cs_state_v1', LSD = 'cs_deal_v1';
 let D = {cards: [], boxes: []}, byId = {};
 let S = {v: 1, updated: 0, c: {}, set: {...DEF}, offers: []};
 let deal = {items: {}, offer: '', basis: 'sold', from: null, who: '', note: ''};
-let tab = 'col', grade = 'PSA 7';
+let tab = 'show', grade = 'PSA 7';   // Show is the first tab and opens by default
 
 try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.c) S = s; } catch (e) {}
 try { const d = JSON.parse(localStorage.getItem(LSD)); if (d && d.items) deal = d; } catch (e) {}
