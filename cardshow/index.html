@@ -127,6 +127,18 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .links a{color:var(--ink);font-weight:600;border:1px solid var(--line);border-radius:6px;padding:8px 10px;text-decoration:none}
 h4{margin:18px 0 4px;font-size:16px}
+.how{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 6px;font-size:15px}
+.how b{font-variant-numeric:tabular-nums}
+.comps{margin-top:6px}.comps td,.comps th{padding:5px 6px;font-size:14px}
+.comps tr.old td{color:var(--mute)}
+details.g{border-bottom:1px solid var(--line)}
+details.g>summary{list-style:none;display:grid;grid-template-columns:4.6em minmax(0,1fr) auto auto .8em;gap:8px;align-items:baseline;padding:10px 2px;cursor:pointer;min-height:44px}
+details.g>summary::-webkit-details-marker{display:none}
+details.g>summary::after{content:"\25B8";color:var(--mute)}details.g[open]>summary::after{content:"\25BE"}
+details.g>summary .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+details.g .inner{padding:0 2px 10px}
+details.more{margin-top:22px;border-top:2px solid var(--ink);padding-top:4px}
+details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointer;min-height:44px}
 #saveBox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #saveBox .controls input{flex:1 1 160px;height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px}
 .from{background:var(--hi);color:#111;font-weight:700;padding:4px 8px;border-radius:6px;display:inline-block;margin-top:8px;font-size:14px}
@@ -487,9 +499,9 @@ const salesOf = (c, g) => ((c.r && c.r.sales) || []).filter(s => s.g === g);
 const wavg = e => { const w = e.reduce((a, s) => a + (s.n || 1), 0); return e.reduce((a, s) => a + mid(s) * (s.n || 1), 0) / w; };
 function market(c) {
   const cd = cond(c);
-  if (c.mkt && cd === c.cond) {  // built from individual sales, recent first (tools/build.py)
-    const k = c.mkt;
-    return {v: k.v, lo: k.lo, hi: k.hi, src: 'sold', label: `${k.basis} (${k.n})`, recent: k.recent, recentFrom: k.recent_from};
+  const k = c.mktBy && c.mktBy[cd === 'DMG' ? 'HP' : cd];
+  if (k) {  // built from individual sales, recent first (tools/build.py); k.ix points into c.cs
+    return {v: k.v, lo: k.lo, hi: k.hi, src: 'sold', label: `${k.basis} (${k.n})`, recent: k.recent, recentFrom: k.recent_from, k};
   }
   let e = salesOf(c, cd), label = cd + ' sold';
   const nOf = a => a.reduce((x, s) => x + (s.n || 1), 0);
@@ -805,56 +817,120 @@ function renderShow() {
 
 /* ---------- detail sheet ---------- */
 const query = c => (c.name.replace(/Delta Species - (\w+) Forme/, 'delta $1').replace(/\s*\(\d+\)/, '').replace(/ - .*$/, '').replace(/[()]/g, '') + ' ' + c.num + ' ' + c.set + (c.print.includes('Reverse') ? ' reverse holo' : '') + (c.print.includes('1st') ? ' 1st edition' : '')).replace(/\s+/g, ' ');
+/* one sale the app used: [date, price, condition or grade, source, eBay item id] */
+const CONDN = {NM: 'NM', LP: 'LP', MP: 'MP', 'HP/DMG': 'HP/DMG', Raw: 'not stated'};
+const SRCN = {ebay: 'eBay', tcgplayer: 'TCGplayer', pwcc: 'PWCC', goldin: 'Goldin', heritage: 'Heritage'};
+function fmtD(d) {
+  if (!d) return '';
+  const [y, m, dd] = d.split('-'), mo = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[+m - 1];
+  return `${mo} ${+dd}${y !== String(new Date().getFullYear()) ? " '" + y.slice(2) : ''}`;
+}
+function compTable(c, ix, showCond) {
+  const rows = (ix || []).map(i => c.cs && c.cs[i]).filter(Boolean).sort((x, y) => x[0] < y[0] ? 1 : -1);
+  if (!rows.length) return '';
+  const d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  return `<div class="tbl comps"><table><thead><tr><th>Date</th><th class="n">Sold</th>${showCond ? '<th>Condition</th>' : ''}<th>Where</th></tr></thead><tbody>${rows.map(([d, p, g, src, id]) => {
+    const name = SRCN[src] || src || 'sale';
+    const link = id ? `<a href="https://www.ebay.com/itm/${esc(id)}" target="_blank" rel="noopener">${esc(name)}</a>`
+      : src === 'tcgplayer' ? `<a href="https://www.tcgplayer.com/product/${encodeURIComponent(c.pid)}" target="_blank" rel="noopener">${esc(name)}</a>` : esc(name);
+    return `<tr${d < d90 ? ' class="old"' : ''}><td>${esc(fmtD(d))}</td><td class="n"><b>${money(p)}</b></td>${showCond ? `<td>${esc(CONDN[g] || g)}</td>` : ''}<td>${link}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+/* a research summary entry (no individual sales kept): range, count, dates, source link */
+function sumLine(x) {
+  const v = x.med != null && x.lo !== x.hi ? `${money(x.med)} median (${money(x.lo)}–${money(x.hi)})` : x.lo === x.hi ? money(x.lo) : `${money(x.lo)}–${money(x.hi)}`;
+  const src = /^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.src || 'source')}</a>` : esc(x.src || '');
+  return `<p class="note" style="margin:4px 0"><b style="color:var(--ink)">${v}</b>${x.n ? ' · ' + x.n + ' sale' + (x.n > 1 ? 's' : '') : ''}${x.date ? ' · ' + esc(String(x.date).replace(/\d{4}-\d{2}-\d{2}/g, fmtD).replace(' to ', ' – ')) : ''}${x.last && x.last.p != null ? ` · latest ${money(x.last.p)}${x.last.d ? ' on ' + esc(fmtD(x.last.d)) : ''}` : ''}<br>${src}${x.note ? ' · ' + esc(x.note) : ''}</p>`;
+}
+const isPC = x => /pricecharting/i.test((x.src || '') + (x.url || ''));
+
 function openCard(id) {
   const c = byId[id]; if (!c) return;
-  const s = st(c), m = market(c), sales = (c.r && c.r.sales) || [];
-  const saleRow = x => `<td class="n">${x.med != null && x.lo !== x.hi ? `<b>${money(x.med)}</b><br><span class="note">${money(x.lo)}–${money(x.hi)}</span>` : x.lo === x.hi ? money(x.lo) : money(x.lo) + '–' + money(x.hi)}</td><td>${esc(x.n ? x.n + ' sale' + (x.n > 1 ? 's' : '') : '')}${x.date ? ' · ' + esc(x.date) : ''}${x.last && x.last.p != null ? `<br>Latest ${money(x.last.p)}${x.last.d ? ' on ' + esc(x.last.d) : ''}${x.med && x.last.p < x.med * .8 ? ' <span class="chip w">falling</span>' : x.med && x.last.p > x.med * 1.25 ? ' <span class="chip">rising</span>' : ''}` : ''}<br><span class="note">${/^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.src || 'source')}</a>` : esc(x.src || '')}${x.note ? ' · ' + esc(x.note) : ''}</span></td>`;
-  const rawRows = RAWG.map(g => { const e = salesOf(c, g); return e.length ? e.map(x => `<tr><td>${g === 'Raw' ? 'Raw (cond. n/a)' : esc(g)}</td>${saleRow(x)}</tr>`).join('') : (['NM', 'LP', 'MP'].includes(g) ? `<tr><td>${g}</td><td class="n na">—</td><td class="na">no sales found</td></tr>` : ''); }).join('');
+  const s = st(c), m = market(c), sales = (c.r && c.r.sales) || [], cd = cond(c);
+
+  // how the raw price was set, with the sales behind it
+  let how;
+  if (m.k) {
+    const k = m.k;
+    how = `<div class="how"><b>${money(m.v)}</b> is the median of <b>${k.n}</b> sold ${k.n > 1 ? 'copies' : 'copy'}: ${esc(k.basis)}, ${esc(fmtD(k.from))} – ${esc(fmtD(k.to))}. Range ${money(k.lo)}–${money(k.hi)}.${m.recent ? ` Newest 3 sold: <b class="${trend(c) ? (trend(c).up ? 'pos' : 'neg') : ''}">${money(m.recent)}</b>.` : ''}</div>
+      ${compTable(c, k.ix, true)}<p class="note">Source: PriceCharting's sold list (eBay sales at the accepted Best Offer price, plus TCGplayer). Condition is what the listing said; “not stated” listings are often played. Grey rows are over 90 days old.</p>`;
+  } else if (m.src === 'sold') {
+    const e = [...salesOf(c, cd), ...salesOf(c, 'Raw')];
+    how = `<div class="how"><b>${money(m.v)}</b>: ${esc(m.label)}. No individual sales were kept for this card, only these summaries:</div>${e.map(sumLine).join('')}`;
+  } else if (m.src === 'app') {
+    how = `<div class="how"><b>${money(m.v)}</b> is the TCGplayer app price (TCG Market Price from your export). No sold comps were found${status(c) === 'none' ? ' because this card was not researched' : ''}.</div>`;
+  } else how = '<div class="how">No price: no sold comps and no TCG app price.</div>';
+
+  // graded: one tappable row per grade, comps inside
+  const gradeRow = g => {
+    const e = salesOf(c, g), gv = graded(c, g), G = gain(c, g), ix = c.gx && c.gx[g];
+    if (!e.length) return `<details class="g" data-k="${esc(g)}"><summary><b>${esc(g)}</b><span class="note">no sales found</span><span></span><span></span></summary><div class="inner note">Searched, none sold.</div></details>`;
+    const n = e.reduce((a, x) => a + (x.n || 1), 0);
+    const pc = e.find(isPC), others = e.filter(x => !isPC(x));
+    const used = pc && pc.last && pc.last.p != null && pc.last.p < mid(pc) ? `latest sale ${money(pc.last.p)} (lower than the ${money(mid(pc))} median)` : pc ? `median ${money(mid(pc))} (the latest sale, ${pc.last && pc.last.p != null ? money(pc.last.p) : '—'}, is not lower)` : '';
+    return `<details class="g" data-k="${esc(g)}"><summary><b>${esc(g)}</b><span class="note">${n} sale${n > 1 ? 's' : ''}</span><span class="n"><b>${money(gv.v)}</b></span><span class="n">${G ? `<b class="${G.d >= 0 ? 'pos' : 'neg'}">${G.d >= 0 ? '+' : ''}${money(G.d)}</b>` : ''}</span></summary><div class="inner">
+      ${pc ? `<p class="note" style="margin:0">Value used: ${used}. ${pc.n} sale${pc.n > 1 ? 's' : ''}, ${esc((pc.date || '').replace(/\d{4}-\d{2}-\d{2}/g, fmtD).replace(' to ', ' – '))}.</p>${compTable(c, ix, false) || sumLine(pc)}` : ''}
+      ${others.length ? `<p class="note" style="margin:8px 0 0">${pc ? 'Also: ' : ''}auction-house sales PriceCharting doesn't track:</p>${others.map(sumLine).join('')}` : ''}
+      ${G ? `<p class="note">Net vs selling raw: ${money(G.gNet)} graded (after ${G.fee.f != null ? money(G.fee.f) + ' ' + esc(G.fee.t) : 'fee not set'} and eBay fees) vs ${money(G.rawNet)} raw.</p>` : ''}
+    </div></details>`;
+  };
   const others = [...new Set(sales.map(x => x.g).filter(g => ![...RAWG, ...GRADES].includes(g)))];
   const low = others.filter(g => /^PSA [1-4]$/.test(g)).sort(), rest = others.filter(g => !low.includes(g));
-  const gRows = [...low, ...GRADES, ...rest].map(g => { const e = salesOf(c, g); if (!e.length) return `<tr><td>${g}</td><td class="n na">—</td><td class="na">no sales found</td><td></td></tr>`;
-    const G = gain(c, g); return e.map((x, i) => `<tr><td>${g}</td>${saleRow(x)}<td class="n">${i === 0 && G ? `<b class="${G.d >= 0 ? 'pos' : 'neg'}">${G.d >= 0 ? '+' : ''}${money(G.d)}</b>` : ''}</td></tr>`).join(''); }).join('');
+
+  const rawRows = RAWG.map(g => { const e = salesOf(c, g); return e.length ? e.map(x => `<tr><td>${g === 'Raw' ? 'Not stated' : esc(g)}</td><td>${sumLine(x)}</td></tr>`).join('') : (['NM', 'LP', 'MP'].includes(g) ? `<tr><td>${g}</td><td class="na">no sales found</td></tr>` : ''); }).join('');
   const Q = encodeURIComponent(query(c));
   const pop = c.r && c.r.pop;
+  const offers = S.offers.filter(o => o.items[c.id]).map(o => ({o, l: offerCalc(o).lines.find(l => l.c.id === c.id)})).sort((a, b) => (b.o.status === 'open') - (a.o.status === 'open') || (b.l.per || 0) - (a.l.per || 0));
+  const hasNotes = c.flag || (c.r && (c.r.verdict || c.r.warn || c.r.notes));
+
+  const same = $('#sheet').dataset.id === id && !$('#sheet').hidden;
+  const wasOpen = same ? [...$('#pane').querySelectorAll('details[open]')].map(x => x.dataset.k) : [];
+  const scr = same ? [$('#sheet').scrollTop, $('#pane').scrollTop] : [0, 0];
   $('#pane').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(c.pile ? (c.pile === '$20+ single' ? '$20+ single' : c.pile + ' pile') : c.box)} · TCG ${c.pid}</span><button class="icon" id="closeSheet">Close</button></div>
     <div class="slab"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
-      <div class="val"><b>${money(m.v)}</b><small>${esc(m.label)}</small>${m.src === 'sold' && m.lo !== m.hi ? `<small>${money(m.lo)}–${money(m.hi)}</small>` : ''}${m.recent ? `<small class="${trend(c) ? (trend(c).up ? 'pos' : 'neg') : ''}">Newest 3 sales: ${money(m.recent)}${m.recentFrom ? ' (since ' + esc(m.recentFrom.slice(5)) + ')' : ''}</small>` : ''}<small>TCG app ${money(c.app)}</small></div></div>
-    ${c.flag ? `<div class="flagbox"><b>⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}.</b> ${esc(c.flag.why)} Check it in hand before you sell it.</div>` : ''}
-    ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc(c.r.verdict_why || '')}<br><span class="note">This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows below.</span></div>` : ''}
-    ${c.r && c.r.warn ? `<div class="warnbox">${esc(c.r.warn)}</div>` : ''}
-    ${c.r && c.r.notes ? `<div class="warnbox" style="border-color:var(--ink)">${esc(c.r.notes)}</div>` : ''}
-    ${status(c) === 'done' ? `<p class="note">Researched ${esc(c.r.checked || '')}: sold prices only, exact version. A grade marked “no sales found” was searched and had none.</p>` : ''}
-    ${status(c) === 'prelim' ? '<p class="note">Preliminary: from earlier chat research whose sources were not logged. Verify before relying on it.</p>' : status(c) === 'none' ? '<p class="note"><b>Not researched yet.</b> Values below are the TCG app price only.</p>' : ''}
+      <div class="val"><b>${money(m.v)}</b><small>${esc(cd)} raw</small><small>TCG app ${money(c.app)}</small>${s.walk != null ? `<small><b>Walk-away ${money(s.walk)}</b></small>` : ''}</div></div>
+    <h4>Price comps (${esc(cd)})</h4>
+    ${how}
     <h4>Tag</h4><div class="seg" id="tagSeg">${TAGS.map(([k, l]) => `<button data-tag="${k}" aria-pressed="${s.tag === k}">${l}</button>`).join('')}</div>
     <h4>Your copy</h4>
     <div class="controls">
-      <label class="field"><span>Condition${c.qty > 1 ? ' (' + c.qty + ' copies)' : ''}</span><select id="condSel" style="height:44px">${['NM', 'LP', 'MP', 'HP', 'DMG'].map(x => `<option ${cond(c) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="field"><span>Condition${c.qty > 1 ? ' (' + c.qty + ' copies)' : ''}</span><select id="condSel" style="height:44px">${['NM', 'LP', 'MP', 'HP', 'DMG'].map(x => `<option ${cd === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="field"><span>Walk-away, per card ($)</span><input id="walkIn" inputmode="decimal" value="${s.walk != null ? s.walk : ''}" placeholder="not set"></label>
     </div>
     ${m.v ? `<div class="btns" style="margin-top:0">${[60, 65, 70].map(t => `<button class="btn" data-walk="${Math.round(m.v * t) / 100}">Walk = ${t}% (${money(m.v * t / 100)})</button>`).join('')}</div>` : ''}
-    <h4>Raw sold</h4><div class="tbl"><table><thead><tr><th>Cond.</th><th class="n">Sold</th><th>Sales / source</th></tr></thead><tbody>${rawRows}</tbody></table></div>
-    <h4>Graded sold</h4><div class="tbl"><table><thead><tr><th>Grade</th><th class="n">Sold</th><th>Sales / source</th><th class="n">Net vs raw</th></tr></thead><tbody>${gRows}</tbody></table></div>
-    <p class="note">PSA population: ${pop ? esc(`${pop.total ?? '?'} graded · ${pop.psa10 ?? '?'} PSA 10s${pop.psa9 != null ? ' · ' + pop.psa9 + ' PSA 9s' : ''} (${[pop.src, pop.asof].filter(Boolean).join(', ')})`) + (/^https:\/\//.test(pop.url || '') ? ` <a href="${esc(pop.url)}" target="_blank" rel="noopener">source</a>` : '') : 'not recorded yet'}.</p>
-    ${c.r && c.r.blocked && c.r.blocked.length ? `<p class="note">Couldn't read: ${esc([].concat(c.r.blocked).join(', '))}${Array.isArray(c.r.blocked) ? '.' : ''} Check those live if it matters.</p>` : ''}
-    ${(() => {
-      const os = S.offers.filter(o => o.items[c.id]).map(o => ({o, l: offerCalc(o).lines.find(l => l.c.id === c.id)})).sort((a, b) => (b.o.status === 'open') - (a.o.status === 'open') || (b.l.per || 0) - (a.l.per || 0));
-      return os.length ? `<h4>Offers with this card</h4><div class="tbl"><table><thead><tr><th>Dealer</th><th class="n">Per card</th><th class="n">Whole offer</th></tr></thead><tbody>${os.map(({o, l}) => `<tr><td><b>${esc(o.who)}</b>${o.status !== 'open' ? ` <span class="note">(${o.status === 'took' ? 'took it' : 'passed'})</span>` : ''}<br><span class="note">${Object.keys(o.items).length} cards · ${esc(fmtT(lastT(o)))}</span></td><td class="n">${money(l.per)}</td><td class="n">${money(lastP(o))}</td></tr>`).join('')}</tbody></table></div>` : '';
-    })()}
-    <h4>Look up live</h4>
-    <div class="links">
-      <a href="https://www.ebay.com/sch/i.html?_nkw=${Q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold (raw)</a>
-      <a href="https://www.ebay.com/sch/i.html?_nkw=${Q}%20PSA&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold PSA</a>
-      <a href="https://www.pricecharting.com/search-products?type=prices&q=${Q}" target="_blank" rel="noopener">PriceCharting</a>
-      <a href="https://www.tcgplayer.com/product/${encodeURIComponent(c.pid)}" target="_blank" rel="noopener">TCGplayer</a>
-      <a href="https://130point.com/sales/" target="_blank" rel="noopener">130point</a>
-    </div>
-    <p class="note">Search: ${esc(query(c))}</p>
     <h4>Sold</h4>
     ${(s.sold || []).map((x, i) => `<p>${x.q} sold for ${money(x.p)} on ${esc(x.d)} <button class="mini" data-unsell="${i}" aria-label="Undo sale">×</button></p>`).join('') || ''}
     ${left(c) > 0 ? `<div class="offer"><label for="sellIn">Sold 1 for $</label><input id="sellIn" inputmode="decimal" style="width:7em;font-size:18px"><button class="btn pri" id="sellOne">Record sale</button></div>` : '<p class="note">All copies sold.</p>'}
-    <div class="btns"><button class="btn" id="toDeal">${deal.items[c.id] ? 'Remove from deal' : 'Add to deal'}</button></div>`;
+    <div class="btns"><button class="btn" id="toDeal">${deal.items[c.id] ? 'Remove from deal' : 'Add to deal'}</button></div>
+    ${offers.length ? `<h4>Offers with this card</h4><div class="tbl"><table><thead><tr><th>Dealer</th><th class="n">Per card</th><th class="n">Whole offer</th></tr></thead><tbody>${offers.map(({o, l}) => `<tr><td><b>${esc(o.who)}</b>${o.status !== 'open' ? ` <span class="note">(${o.status === 'took' ? 'took it' : 'passed'})</span>` : ''}<br><span class="note">${Object.keys(o.items).length} cards · ${esc(fmtT(lastT(o)))}</span></td><td class="n">${money(l.per)}</td><td class="n">${money(lastP(o))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <h4>If graded</h4>
+    <p class="note" style="margin:0 0 2px">Tap a grade for its comps. Right column: net vs selling raw, after fees.</p>
+    ${[...low, ...GRADES].map(gradeRow).join('')}
+    ${rest.length ? `<details class="g" data-k="others"><summary><b>Others</b><span class="note">${esc(rest.join(', '))}</span><span></span><span></span></summary><div class="inner">${rest.map(g => `<p style="margin:8px 0 0"><b>${esc(g)}</b></p>${compTable(c, c.gx && c.gx[g], false) || salesOf(c, g).map(sumLine).join('')}`).join('')}</div></details>` : ''}
+    <details class="more" data-k="more"><summary>Research notes${hasNotes ? '' : ' and lookups'}</summary>
+      ${c.flag ? `<div class="flagbox"><b>⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}.</b> ${esc(c.flag.why)} Check it in hand before you sell it.</div>` : ''}
+      ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc(c.r.verdict_why || '')}<br><span class="note">This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows.</span></div>` : ''}
+      ${c.r && c.r.warn ? `<div class="warnbox">${esc(c.r.warn)}</div>` : ''}
+      ${c.r && c.r.notes ? `<div class="warnbox" style="border-color:var(--ink)">${esc(c.r.notes)}</div>` : ''}
+      ${status(c) === 'done' ? `<p class="note">Researched ${esc(c.r.checked || '')}: sold prices only, exact version. A grade marked “no sales found” was searched and had none.</p>` : ''}
+      ${status(c) === 'prelim' ? '<p class="note">Preliminary: from earlier chat research whose sources were not logged. Verify before relying on it.</p>' : status(c) === 'none' ? '<p class="note"><b>Not researched yet.</b> The price is the TCG app price only.</p>' : ''}
+      <p class="note">PSA population: ${pop ? esc(`${pop.total ?? '?'} graded · ${pop.psa10 ?? '?'} PSA 10s${pop.psa9 != null ? ' · ' + pop.psa9 + ' PSA 9s' : ''} (${[pop.src, pop.asof].filter(Boolean).join(', ')})`) + (/^https:\/\//.test(pop.url || '') ? ` <a href="${esc(pop.url)}" target="_blank" rel="noopener">source</a>` : '') : 'not recorded yet'}.</p>
+      ${c.r && c.r.blocked && c.r.blocked.length ? `<p class="note">Couldn't read: ${esc([].concat(c.r.blocked).join(', '))}${Array.isArray(c.r.blocked) ? '.' : ''} Check those live if it matters.</p>` : ''}
+      ${rawRows ? `<h4>Raw sold, every condition</h4><div class="tbl"><table><tbody>${rawRows}</tbody></table></div>` : ''}
+      <h4>Look up live</h4>
+      <div class="links">
+        <a href="https://www.ebay.com/sch/i.html?_nkw=${Q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold (raw)</a>
+        <a href="https://www.ebay.com/sch/i.html?_nkw=${Q}%20PSA&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay sold PSA</a>
+        <a href="https://www.pricecharting.com/search-products?type=prices&q=${Q}" target="_blank" rel="noopener">PriceCharting</a>
+        <a href="https://www.tcgplayer.com/product/${encodeURIComponent(c.pid)}" target="_blank" rel="noopener">TCGplayer</a>
+        <a href="https://130point.com/sales/" target="_blank" rel="noopener">130point</a>
+      </div>
+      <p class="note">Search: ${esc(query(c))}</p>
+    </details>`;
+  wasOpen.forEach(k => { const el = [...$('#pane').querySelectorAll('details')].find(x => x.dataset.k === k); if (el) el.open = true; });
   $('#sheet').hidden = false; $('#sheet').dataset.id = id;
+  $('#sheet').scrollTop = scr[0]; $('#pane').scrollTop = scr[1];
 }
 const closeSheet = () => { $('#sheet').hidden = true; delete $('#sheet').dataset.id; };
 
