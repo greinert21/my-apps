@@ -868,7 +868,7 @@ function renderShow() {
 const query = c => (c.name.replace(/Delta Species - (\w+) Forme/, 'delta $1').replace(/\s*\(\d+\)/, '').replace(/ - .*$/, '').replace(/[()]/g, '') + ' ' + c.num + ' ' + c.set + (c.print.includes('Reverse') ? ' reverse holo' : '') + (c.print.includes('1st') ? ' 1st edition' : '')).replace(/\s+/g, ' ');
 /* one sale the app used: [date, price, condition or grade, source, eBay item id] */
 const CONDN = {NM: 'NM', LP: 'LP', MP: 'MP', 'HP/DMG': 'HP/DMG', Raw: 'not stated'};
-const SRCN = {ebay: 'eBay', tcgplayer: 'TCGplayer', pwcc: 'PWCC', goldin: 'Goldin', heritage: 'Heritage'};
+const SRCN = {ebay: 'eBay', ebay_hand: 'eBay †', tcgplayer: 'TCGplayer', pwcc: 'PWCC', goldin: 'Goldin', heritage: 'Heritage'};
 function fmtD(d) {
   if (!d) return '';
   const [y, m, dd] = d.split('-'), mo = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[+m - 1];
@@ -902,7 +902,7 @@ function openCard(id) {
   if (m.k) {
     const k = m.k;
     how = `<div class="how"><b>${money(m.v)}</b> ${/newer one is used/.test(k.basis) ? 'comes from' : 'is the median of'} <b>${k.n}</b> sold ${k.n > 1 ? 'copies' : 'copy'}: ${esc(k.basis)}, ${esc(fmtD(k.from))} – ${esc(fmtD(k.to))}. Range ${money(k.lo)}–${money(k.hi)}.${m.recent ? ` Newest 3 sold: <b class="${trend(c) ? (trend(c).up ? 'pos' : 'neg') : ''}">${money(m.recent)}</b>.` : ''}</div>
-      ${compTable(c, k.ix, true)}<p class="note">Source: PriceCharting's sold list (eBay sales at the accepted Best Offer price, plus TCGplayer). Condition is what the listing said; “not stated” listings are often played. Grey rows are over 90 days old.</p>`;
+      ${compTable(c, k.ix, true)}<p class="note">Source: PriceCharting's sold list (eBay sales at the accepted Best Offer price, plus TCGplayer). Condition is what the listing said; “not stated” listings are often played. Grey rows are over 90 days old.${c.hand ? ` <b style="color:var(--ink)">eBay †</b> = PriceCharting missed this sale, so it was read straight from eBay's sold listings on ${esc(fmtD(c.hand))}. Its condition is the one the seller picked in the listing. Every sale found was kept, cheap and worn copies too; only best-offer sales (eBay hides the price) and graded copies were left out. Tap any row to open the sold listing.` : ''}</p>`;
   } else if (m.src === 'sold') {
     const e = [...salesOf(c, cd), ...salesOf(c, 'Raw')];
     how = `<div class="how"><b>${money(m.v)}</b>: ${esc(m.label)}. No individual sales were kept for this card, only these summaries:</div>${e.map(sumLine).join('')}`;
