@@ -85,12 +85,12 @@ nav.tabs button[aria-current=true]{background:var(--hi);color:#111}
 .deal h2{font-size:15px;margin:0 0 2px;font-weight:700}
 .big{font-size:clamp(44px,12vw,72px);font-weight:800;letter-spacing:-.03em;line-height:1}
 .verdict{font-weight:800;font-size:20px}
-.duo{display:flex;gap:8px;margin:10px 0 4px}
-.duo>div{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.duo>div.sel{border-color:currentColor;border-width:2px;padding:7px 9px}
-.duo b{font-size:26px;font-weight:800;letter-spacing:-.02em;display:block;line-height:1.1}
-.duo span{font-size:13px;color:var(--mute)}
-.meter{position:relative;height:64px;margin:18px 0 26px}
+.mhead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:14px;padding-left:8px;border-left:3px solid transparent}
+.mhead.sel{border-left-color:var(--ink)}
+.mpct{text-align:right;white-space:nowrap}
+.mpct b{font-size:28px;font-weight:800;letter-spacing:-.02em;display:block;line-height:1}
+.mpct span{font-size:13px;font-weight:700}
+.meter{position:relative;height:64px;margin:8px 0 22px}
 .track{position:absolute;left:0;right:0;top:18px;height:22px;border:1px solid var(--ink);display:flex}
 .track span{height:100%}
 .tick{position:absolute;top:12px;height:34px;border-left:1px solid var(--ink)}
@@ -203,7 +203,7 @@ tr.own td:first-child{box-shadow:inset 4px 0 0 var(--own);padding-left:8px}
       <div class="deal" id="deal">
         <h2>Deal check</h2>
         <div id="dealHead"></div>
-        <div class="meter" id="meter"></div>
+        <div id="meter"></div>
         <div class="tiles" id="tiles"></div>
         <div class="offer">
           <label for="offerIn">Dealer offers $</label>
@@ -793,16 +793,19 @@ function renderDeal() {
   const [vt, vc] = p != null ? verdict(p, below) : ['Enter the offer', 'na'];
   $('#dealHead').innerHTML = `${fo ? `<span class="from">Saved offer: ${esc(fo.who)} · first ${money(fo.hist[0].p)}</span>` : ''}<p class="note">${n} card${n > 1 ? 's' : ''} · market ${money(k.total)} (${deal.basis === 'tcg' ? 'TCG prices the dealer sees' : 'recent sold comps'})</p>
     <div class="big ${vc}">${p != null ? pct(p) : '—'}</div><div class="verdict ${vc}">${esc(vt)}</div>
-    <div class="duo">${[['sold', 'of sold comps', k.soldTotal], ['tcg', 'of TCG', k.appTotal]].map(([b, t, tot]) => {
-      const q = k.offer && tot ? k.offer / tot : null, c2 = q != null ? verdict(q, false)[1] : 'na';
-      return `<div class="${deal.basis === b ? 'sel ' : ''}${c2}"><b>${q != null ? pct(q) : '—'}</b><span>${t} ${money(tot)}</span></div>`;
-    }).join('')}</div>`;
+`;
   const X = v => Math.max(0, Math.min(100, v * 100));
   const zones = [[0, 50, 'var(--bad)'], [50, 65, 'var(--warn)'], [65, 80, 'var(--good)'], [80, 100, 'var(--good)']];
-  $('#meter').innerHTML = `<div class="track">${zones.map(([a, b, col], i) => `<span style="width:${b - a}%;background:color-mix(in srgb,${col} ${i === 3 ? 55 : 28}%,transparent)"></span>`).join('')}</div>`
-    + [50, 60, 70, 80].map(t => `<div class="tick" style="left:${t}%"><em>${t}</em></div>`).join('')
-    + (k.walkSum != null && k.total ? `<div class="mark walk" style="left:${X(k.walkSum / k.total)}%"><b>walk ${money(k.walkSum)}</b></div>` : '')
-    + (p != null ? `<div class="mark" style="left:${X(p)}%"><b>${money(k.offer)}</b></div>` : '');
+  // two meters: what the dealer's app (TCG) says, and what the cards really sell for (sold comps, mostly eBay)
+  $('#meter').innerHTML = [['tcg', 'vs. TCG', "what the dealer's app shows", k.appTotal], ['sold', 'vs. sold comps', 'real sold prices, mostly eBay', k.soldTotal]].map(([b, name, sub, tot]) => {
+    const q = k.offer && tot ? k.offer / tot : null;
+    const [t2, c2] = q != null ? verdict(q, k.walkSum != null && k.offer < k.walkSum) : ['', 'na'];
+    return `<div class="mhead${deal.basis === b ? ' sel' : ''}"><div><b>${name}</b> ${money(tot)}<br><span class="note">${sub}</span></div><div class="mpct ${c2}"><b>${q != null ? pct(q) : '—'}</b><span>${esc(t2)}</span></div></div>
+    <div class="meter"><div class="track">${zones.map(([a, z, col], i) => `<span style="width:${z - a}%;background:color-mix(in srgb,${col} ${i === 3 ? 55 : 28}%,transparent)"></span>`).join('')}</div>`
+      + [50, 60, 70, 80].map(t => `<div class="tick" style="left:${t}%"><em>${t}</em></div>`).join('')
+      + (k.walkSum != null && tot ? `<div class="mark walk" style="left:${X(k.walkSum / tot)}%"><b>walk ${money(k.walkSum)}</b></div>` : '')
+      + (q != null ? `<div class="mark" style="left:${X(q)}%"><b>${money(k.offer)}${q > 1 ? ' (over 100%)' : ''}</b></div>` : '') + '</div>';
+  }).join('');
   $('#tiles').innerHTML = [50, 60, 70, 80].map(t => `<button data-tile="${t}" class="${k.offer && Math.abs(k.offer - k.total * t / 100) < .5 ? 'on' : ''}"><em>${t}%</em><b>${money(k.total * t / 100)}</b></button>`).join('');
   // breakdown + insights
   const rows = k.lines.map(l => {
