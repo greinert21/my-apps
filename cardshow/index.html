@@ -860,7 +860,6 @@ function renderDeal() {
   $('#dealBody').innerHTML = `
     ${counterTxt}
     <div class="tbl"><table><thead><tr><th>Card</th><th class="n">Market</th><th class="n">Offer split</th><th class="n">Walk</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${ins.length ? `<ul class="ins">${ins.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
     <div class="btns">${k.offer ? `<button class="btn pri" id="sellDeal">Mark sold at ${money(k.offer)}</button>` : ''}<button class="btn" id="clearDeal">Clear deal</button></div>`;
 }
 function renderShow() {
