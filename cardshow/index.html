@@ -519,10 +519,35 @@ function market(c) {
   if (c.app) return {v: c.app, src: 'app', label: 'TCG app price'};
   return {v: null, src: null, label: 'no price'};
 }
+/* every dated sale of a grade: PriceCharting's individual sales (c.gx rows) plus the auction-house
+   entries research added (ALT, Fanatics, Goldin...). A summary entry of n sales counts its latest
+   sale once and its median n-1 more times. Entries research marked outlier, unpaid or unverified
+   are shown on the card but left out of the value. Newest first. */
+function gradeSales(c, g) {
+  const out = ((c.gx && c.gx[g]) || []).map(i => c.cs && c.cs[i]).filter(Boolean).map(r => ({d: r[0], p: r[1], src: SRCN[r[3]] || r[3] || 'eBay'}));
+  const rows = out.length > 0;
+  salesOf(c, g).forEach(x => {
+    if (rows && isPC(x)) return;  // already there as individual rows
+    if (!isPC(x) && /\boutlier\b|unpaid|unverified|not a comp/i.test(x.note || '')) return;  // research said don't count it
+    const d = (x.last && x.last.d) || ((x.date || '').match(/\d{4}-\d{2}-\d{2}/g) || []).pop();
+    if (!d) return;
+    out.push({d, p: x.last && x.last.p != null ? x.last.p : mid(x), src: isPC(x) ? 'PriceCharting' : (x.src || '').replace(/\s*\(via Scrydex\)/, '')});
+    for (let i = 1; i < (x.n || 1); i++) out.push({d, p: mid(x), src: x.src || ''});
+  });
+  return out.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+}
+/* graded value: sales from the last 90 days (or the 5 newest within 12 months if under 3, or the
+   5 newest at all), then the lower of their median and the newest sale. Many prices peaked in Oct 2026. */
 function graded(c, g) {
-  const e = salesOf(c, g);
-  // conservative: the lower of the median and the latest sale (many prices peaked in Oct 2026)
-  return e.length ? {v: Math.min(...e.map(s => s.last && s.last.p != null ? Math.min(mid(s), s.last.p) : mid(s))), all: e} : null;
+  const all = gradeSales(c, g);
+  if (!all.length) return null;
+  const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  let use = all.filter(s => s.d >= day(90)), basis = 'last 90 days';
+  if (use.length < 3) { use = all.filter(s => s.d >= day(365)).slice(0, 5); basis = `${use.length} newest within 12 months`; }
+  if (!use.length) { use = all.slice(0, 5); basis = `${use.length} newest, all over a year old`; }
+  const ps = use.map(s => s.p).sort((a, b) => a - b), h = ps.length >> 1;
+  const med = ps.length % 2 ? ps[h] : (ps[h - 1] + ps[h]) / 2, latest = use[0];
+  return {v: Math.min(med, latest.p), med, latest, n: use.length, basis, from: use[use.length - 1].d, to: latest.d, all};
 }
 function fee(v) {
   const s = S.set;
@@ -855,7 +880,7 @@ function compTable(c, ix, showCond) {
   const d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   return `<div class="tbl comps"><table><thead><tr><th>Date</th><th class="n">Sold</th>${showCond ? '<th>Condition</th>' : ''}<th>Where</th></tr></thead><tbody>${rows.map(([d, p, g, src, id]) => {
     const name = SRCN[src] || src || 'sale';
-    const link = id ? `<a href="https://www.ebay.com/itm/${esc(id)}" target="_blank" rel="noopener">${esc(name)}</a>`
+    const link = id ? `<a href="https://www.ebay.com/itm/${esc(id)}?nordt=true" target="_blank" rel="noopener">${esc(name)}</a>`
       : src === 'tcgplayer' ? `<a href="https://www.tcgplayer.com/product/${encodeURIComponent(c.pid)}" target="_blank" rel="noopener">${esc(name)}</a>` : esc(name);
     return `<tr${d < d90 ? ' class="old"' : ''}><td>${esc(fmtD(d))}</td><td class="n"><b>${money(p)}</b></td>${showCond ? `<td>${esc(CONDN[g] || g)}</td>` : ''}<td>${link}</td></tr>`;
   }).join('')}</tbody></table></div>`;
@@ -891,9 +916,9 @@ function openCard(id) {
     if (!e.length) return `<details class="g" data-k="${esc(g)}"><summary><b>${esc(g)}</b><span class="note">no sales found</span><span></span><span></span></summary><div class="inner note">Searched, none sold.</div></details>`;
     const n = e.reduce((a, x) => a + (x.n || 1), 0);
     const pc = e.find(isPC), others = e.filter(x => !isPC(x));
-    const used = pc && pc.last && pc.last.p != null && pc.last.p < mid(pc) ? `latest sale ${money(pc.last.p)} (lower than the ${money(mid(pc))} median)` : pc ? `median ${money(mid(pc))} (the latest sale, ${pc.last && pc.last.p != null ? money(pc.last.p) : '—'}, is not lower)` : '';
+    const used = `<p class="note" style="margin:0"><b>${money(gv.v)}</b> = the lower of the median, ${money(gv.med)} (${gv.n} sale${gv.n > 1 ? 's' : ''}, ${esc(gv.basis)}, ${esc(fmtD(gv.from))} – ${esc(fmtD(gv.to))}), and the newest sale, ${money(gv.latest.p)} (${esc(fmtD(gv.latest.d))}${gv.latest.src ? ', ' + esc(gv.latest.src) : ''}). Auction-house sales count too.</p>`;
     return `<details class="g" data-k="${esc(g)}"><summary><b>${esc(g)}</b><span class="note">${n} sale${n > 1 ? 's' : ''}</span><span class="n"><b>${money(gv.v)}</b></span><span class="n">${G ? `<b class="${G.d >= 0 ? 'pos' : 'neg'}">${G.d >= 0 ? '+' : ''}${money(G.d)}</b>` : ''}</span></summary><div class="inner">
-      ${pc ? `<p class="note" style="margin:0">Value used: ${used}. ${pc.n} sale${pc.n > 1 ? 's' : ''}, ${esc((pc.date || '').replace(/\d{4}-\d{2}-\d{2}/g, fmtD).replace(' to ', ' – '))}.</p>${compTable(c, ix, false) || sumLine(pc)}` : ''}
+      ${used}${pc ? `<p class="note" style="margin:8px 0 0">PriceCharting (eBay and TCGplayer):</p>${compTable(c, ix, false) || sumLine(pc)}` : ''}
       ${others.length ? `<p class="note" style="margin:8px 0 0">${pc ? 'Also: ' : ''}auction-house sales PriceCharting doesn't track:</p>${others.map(sumLine).join('')}` : ''}
       ${G ? `<p class="note">Net vs selling raw: ${money(G.gNet)} graded (after ${G.fee.f != null ? money(G.fee.f) + ' ' + esc(G.fee.t) : 'fee not set'} and eBay fees) vs ${money(G.rawNet)} raw.</p>` : ''}
     </div></details>`;
