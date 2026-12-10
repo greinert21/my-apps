@@ -510,6 +510,16 @@ const mid = s => s.med != null ? s.med : (s.lo + s.hi) / 2;
 const RAWG = ['NM', 'LP', 'MP', 'Raw', 'HP/DMG', 'Both halves'];
 const salesOf = (c, g) => ((c.r && c.r.sales) || []).filter(s => s.g === g);
 const wavg = e => { const w = e.reduce((a, s) => a + (s.n || 1), 0); return e.reduce((a, s) => a + mid(s) * (s.n || 1), 0) / w; };
+/* Walk-away: yours if you typed one, else a default from today's sold price (Matt, Dec 10: he's there to sell;
+   grade candidates get pulled before the show; Tanner wants all his cards gone). */
+const walkPct = c => c.owner ? .5 : c.pile === '$5 & under' ? .2 : c.pile === '$20+ single' ? .6 : .4;
+const walkWhy = c => c.owner ? `${c.owner}'s card: 50% of sold` : c.pile === '$5 & under' ? '$5 & under pile: 20% of sold' : c.pile === '$20+ single' ? '$20+ single: 60% of sold' : 'pile card: 40% of sold';
+function walkOf(c) {
+  const s = st(c).walk; if (s != null) return {v: s, own: true};
+  const m = market(c).v; if (!m) return null;
+  const r = m * walkPct(c);
+  return {v: r >= 20 ? Math.round(r) : Math.round(r * 4) / 4, own: false, why: walkWhy(c)};
+}
 function market(c) {
   const cd = cond(c);
   const k = c.mktBy && c.mktBy[cd === 'DMG' ? 'HP' : cd];
@@ -675,7 +685,7 @@ function dealCalc() {
   const items = dealCards();
   const basis = deal.basis;
   const val = c => basis === 'tcg' ? (c.app || market(c).v) : market(c).v;
-  const lines = items.map(({c, n}) => ({c, n, v: (val(c) || 0) * n, walk: st(c).walk != null ? st(c).walk * n : null}));
+  const lines = items.map(({c, n}) => ({c, n, v: (val(c) || 0) * n, walk: walkOf(c) ? walkOf(c).v * n : null}));
   const total = lines.reduce((a, l) => a + l.v, 0);
   const walkSet = lines.filter(l => l.walk != null).length;
   const walkSum = lines.length && walkSet === lines.length ? lines.reduce((a, l) => a + l.walk, 0) : null;
@@ -908,7 +918,7 @@ const isPC = x => /pricecharting/i.test((x.src || '') + (x.url || ''));
 
 function openCard(id) {
   const c = byId[id]; if (!c) return;
-  const s = st(c), m = market(c), sales = (c.r && c.r.sales) || [], cd = cond(c);
+  const s = st(c), m = market(c), wk = walkOf(c), sales = (c.r && c.r.sales) || [], cd = cond(c);
 
   // how the raw price was set, with the sales behind it
   let how;
@@ -952,15 +962,16 @@ function openCard(id) {
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(c.pile ? (c.pile === '$20+ single' ? '$20+ single' : c.pile + ' pile') : c.box)} · TCG ${c.pid}</span><button class="icon" id="closeSheet">Close</button></div>
     ${c.owner ? `<div class="ownbox"><b>${esc(c.owner)}'s card.</b> You're selling it for ${esc(c.owner)}; the money from it is ${esc(c.owner)}'s.</div>` : ''}
     <div class="slab${c.owner ? ' own' : ''}"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
-      <div class="val"><b>${money(m.v)}</b><small>${esc(cd)} raw</small><small>TCG app ${money(c.app)}</small>${s.walk != null ? `<small><b>Walk-away ${money(s.walk)}</b></small>` : ''}</div></div>
+      <div class="val"><b>${money(m.v)}</b><small>${esc(cd)} raw</small><small>TCG app ${money(c.app)}</small>${wk ? `<small><b>Walk-away ${money(wk.v)}</b>${wk.own ? '' : ' (default)'}</small>` : ''}</div></div>
     <h4>Price comps (${esc(cd)})</h4>
     ${how}
     <h4>Tag</h4><div class="seg" id="tagSeg">${TAGS.map(([k, l]) => `<button data-tag="${k}" aria-pressed="${s.tag === k}">${l}</button>`).join('')}</div>
     <h4>Your copy</h4>
     <div class="controls">
       <label class="field"><span>Condition${c.qty > 1 ? ' (' + c.qty + ' copies)' : ''}</span><select id="condSel" style="height:44px">${['NM', 'LP', 'MP', 'HP', 'DMG'].map(x => `<option ${cd === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <label class="field"><span>Walk-away, per card ($)</span><input id="walkIn" inputmode="decimal" value="${s.walk != null ? s.walk : ''}" placeholder="not set"></label>
+      <label class="field"><span>Walk-away, per card ($)</span><input id="walkIn" inputmode="decimal" value="${s.walk != null ? s.walk : ''}" placeholder="${wk ? 'default ' + money(wk.v) : 'not set'}"></label>
     </div>
+    ${wk && !wk.own ? `<p class="note" style="margin-top:0">Default walk-away ${money(wk.v)}: ${esc(wk.why)} (${money(m.v)}). Type your own to override; clear it to go back to the default.</p>` : ''}
     ${m.v ? `<div class="btns" style="margin-top:0">${[60, 65, 70].map(t => `<button class="btn" data-walk="${Math.round(m.v * t) / 100}">Walk = ${t}% (${money(m.v * t / 100)})</button>`).join('')}</div>` : ''}
     <h4>Sold</h4>
     ${(s.sold || []).map((x, i) => `<p>${x.q} sold for ${money(x.p)} on ${esc(x.d)} <button class="mini" data-unsell="${i}" aria-label="Undo sale">×</button></p>`).join('') || ''}
@@ -973,7 +984,7 @@ function openCard(id) {
     ${rest.length ? `<details class="g" data-k="others"><summary><b>Others</b><span class="note">${esc(rest.join(', '))}</span><span></span><span></span></summary><div class="inner">${rest.map(g => `<p style="margin:8px 0 0"><b>${esc(g)}</b></p>${compTable(c, c.gx && c.gx[g], false) || salesOf(c, g).map(sumLine).join('')}`).join('')}</div></details>` : ''}
     <details class="more" data-k="more"><summary>Research notes${hasNotes ? '' : ' and lookups'}</summary>
       ${c.flag ? `<div class="flagbox"><b>⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}.</b> ${esc(c.flag.why)} Check it in hand before you sell it.</div>` : ''}
-      ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc(c.r.verdict_why || '')}<br><span class="note">${c.owner ? `Written for ${esc(c.owner)}'s copy and judged on PSA 6–8 sales (9–10 only as upside).` : 'This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows.'}</span></div>` : ''}
+      ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc((c.r.verdict_why || '').replace(/walk-away( if sold raw)?:/gi, 'Research-day walk-away$1 (the app now uses the default above):'))}<br><span class="note">${c.owner ? `Written for ${esc(c.owner)}'s copy and judged on PSA 6–8 sales (9–10 only as upside).` : 'This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows.'}</span></div>` : ''}
       ${c.r && c.r.warn ? `<div class="warnbox">${esc(c.r.warn)}</div>` : ''}
       ${c.r && c.r.notes ? `<div class="warnbox" style="border-color:var(--ink)">${esc(c.r.notes)}</div>` : ''}
       ${status(c) === 'done' ? `<p class="note">Researched ${esc(c.r.checked || '')}: sold prices only, exact version. A grade marked “no sales found” was searched and had none.</p>` : ''}

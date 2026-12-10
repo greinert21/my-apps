@@ -1,6 +1,6 @@
 // Offline cache for weak hotel signal: network-first so updates land,
 // cache fallback when there's no signal. Bump CACHE on every deploy.
-const CACHE = 'cardshow-v15';
+const CACHE = 'cardshow-v16';
 const CORE = ['./', './index.html', './data.json', './manifest.webmanifest', './icon-192.png'];
 self.addEventListener('install', e => {
   // pre-cache the card data so the app opens offline even if it was only visited once
