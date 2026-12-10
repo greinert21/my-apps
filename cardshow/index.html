@@ -901,7 +901,7 @@ function openCard(id) {
   let how;
   if (m.k) {
     const k = m.k;
-    how = `<div class="how"><b>${money(m.v)}</b> is the median of <b>${k.n}</b> sold ${k.n > 1 ? 'copies' : 'copy'}: ${esc(k.basis)}, ${esc(fmtD(k.from))} – ${esc(fmtD(k.to))}. Range ${money(k.lo)}–${money(k.hi)}.${m.recent ? ` Newest 3 sold: <b class="${trend(c) ? (trend(c).up ? 'pos' : 'neg') : ''}">${money(m.recent)}</b>.` : ''}</div>
+    how = `<div class="how"><b>${money(m.v)}</b> ${/newer one is used/.test(k.basis) ? 'comes from' : 'is the median of'} <b>${k.n}</b> sold ${k.n > 1 ? 'copies' : 'copy'}: ${esc(k.basis)}, ${esc(fmtD(k.from))} – ${esc(fmtD(k.to))}. Range ${money(k.lo)}–${money(k.hi)}.${m.recent ? ` Newest 3 sold: <b class="${trend(c) ? (trend(c).up ? 'pos' : 'neg') : ''}">${money(m.recent)}</b>.` : ''}</div>
       ${compTable(c, k.ix, true)}<p class="note">Source: PriceCharting's sold list (eBay sales at the accepted Best Offer price, plus TCGplayer). Condition is what the listing said; “not stated” listings are often played. Grey rows are over 90 days old.</p>`;
   } else if (m.src === 'sold') {
     const e = [...salesOf(c, cd), ...salesOf(c, 'Raw')];
