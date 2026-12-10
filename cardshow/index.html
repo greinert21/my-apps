@@ -15,7 +15,7 @@
    COLOUR white, black, concrete panels, safety yellow on the one active thing; red/amber/green only for verdicts
    TYPE Hanken Grotesk throughout, weight contrast
    LAYOUT phone: title bar, view, bottom tabs; laptop: same column widened, deal panel beside the list */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111110,#f1f1ee);--mute:light-dark(#5e5e5a,#a9a9a3);--panel:light-dark(#ececE8,#262624);--line:light-dark(#d6d6d1,#3b3b38);--hi:#ffe600;--bad:light-dark(#c8231a,#ff6b5e);--warn:light-dark(#9a6200,#f0b429);--good:light-dark(#13804a,#4cc38a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111110,#f1f1ee);--mute:light-dark(#5e5e5a,#a9a9a3);--panel:light-dark(#ececE8,#262624);--line:light-dark(#d6d6d1,#3b3b38);--hi:#ffe600;--bad:light-dark(#c8231a,#ff6b5e);--warn:light-dark(#9a6200,#f0b429);--good:light-dark(#13804a,#4cc38a);--own:light-dark(#6b3fd4,#b79bff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -156,6 +156,14 @@ details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointe
 .flagbox{border:2px solid var(--bad);border-left-width:6px;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:15px}
 .flagbox b{color:var(--bad)}
 .chip.bad{border-color:var(--bad);color:var(--bad)}
+/* cards Matt sells for a friend (c.owner): purple stripe, tint and chip everywhere they show */
+.row.own,.srow.own{box-shadow:inset 6px 0 0 var(--own);background:color-mix(in srgb,var(--own) 10%,transparent);padding-left:14px}
+.srow.own .row.own{box-shadow:none;background:none;padding-left:2px}
+.chip.own{background:var(--own);border-color:var(--own);color:light-dark(#fff,#111)}
+.ownbox{border:2px solid var(--own);border-left-width:6px;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:15px}
+.ownbox b{color:var(--own)}
+.slab.own{border-color:var(--own)}
+tr.own td:first-child{box-shadow:inset 4px 0 0 var(--own);padding-left:8px}
 .settings .field input{width:7em}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.top h1{font-size:19px}}
 </style>
@@ -543,6 +551,7 @@ function trend(c) {
 }
 function chips(c) {
   const t = st(c).tag, out = [];
+  if (c.owner) out.push(`<span class="chip own">${esc(c.owner)}'s card</span>`);
   if (c.flag) out.push(`<span class="chip flag">⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}</span>`);
   if (c.pile && c.pile !== '$20+ single') out.push(`<span class="chip pile">${esc(c.pile)} pile</span>`);
   if (t && t !== 'show') out.push(`<span class="chip t">${esc((TAGS.find(x => x[0] === t) || [, t])[1])}</span>`);
@@ -557,15 +566,18 @@ function chips(c) {
 }
 function rowHTML(c, right) {
   const m = market(c);
-  return `<button class="row${left(c) <= 0 ? ' sold' : ''}${deal.items[c.id] ? ' sel' : ''}" data-open="${esc(c.id)}">
+  return `<button class="row${c.owner ? ' own' : ''}${left(c) <= 0 ? ' sold' : ''}${deal.items[c.id] ? ' sel' : ''}" data-open="${esc(c.id)}">
     <span class="nm"><b>${esc(c.name)}</b><small>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)}</small>${chips(c)}</span>
     <span class="q">${esc(cond(c))}${c.qty > 1 ? ' ×' + c.qty : ''}</span>
     ${right || `<span class="val"><b>${money(m.v)}</b><small>${esc(m.src === 'sold' ? 'sold comps' : m.src === 'app' ? 'TCG app price' : '')}</small>${m.src === 'sold' && c.app ? `<small class="tcg">TCG ${money(c.app)}</small>` : ''}</span>`}
   </button>`;
 }
-// group filter: all, unsold, flagged, a pile ("p:<name>"), sold
+// group filter: all, unsold, flagged, a pile ("p:<name>"), sold, mine, a friend's ("o:<name>")
+const OWNERS = () => [...new Set(D.cards.map(c => c.owner).filter(Boolean))];
 function inGroup(c, g) {
   if (!g || g === 'all') return true;
+  if (g === 'mine') return !c.owner;
+  if (g.startsWith('o:')) return c.owner === g.slice(2);
   if (g === 'flag') return !!c.flag;
   if (g === 'sold') return soldQty(c) > 0;
   if (g === 'unsold') return left(c) > 0;
@@ -575,9 +587,12 @@ function inGroup(c, g) {
 function groupOpts(extra) {
   const n = g => D.cards.filter(c => inGroup(c, g)).reduce((a, c) => a + c.qty, 0);
   const piles = (D.piles || []).filter(p => n('p:' + p));
-  return [...extra, ['flag', 'Flagged'], ...piles.map(p => ['p:' + p, p === '$20+ single' ? '$20+ singles' : p + ' pile'])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)} (${n(v)})</option>`).join('');
+  const own = OWNERS().length ? [['mine', 'My cards'], ...OWNERS().map(o => ['o:' + o, o + "'s cards"])] : [];
+  return [...extra, ...own, ['flag', 'Flagged'], ...piles.map(p => ['p:' + p, p === '$20+ single' ? '$20+ singles' : p + ' pile'])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)} (${n(v)})</option>`).join('');
 }
-const matchQ = (c, q) => !q || (c.name + ' ' + c.set + ' ' + c.num + ' ' + c.print).toLowerCase().includes(q);
+const matchQ = (c, q) => !q || (c.name + ' ' + c.set + ' ' + c.num + ' ' + c.print + ' ' + (c.owner || '')).toLowerCase().includes(q);
+// money per owner ('' = Matt): sold records and offer/deal splits
+const ownerSplit = lines => { const m = {}; lines.forEach(l => { const k = l.c.owner || ''; m[k] = (m[k] || 0) + l.amt; }); return m; };
 
 /* ---------- Collection ---------- */
 function renderCol() {
@@ -710,9 +725,12 @@ function renderOff() {
       const b = best[l.c.id], ch = [];
       if (isOpen && b && b.length > 1) ch.push(b[0].o.id === o.id ? '<span class="chip best">Best offer</span>' : `<span class="chip">Higher at ${esc(b[0].o.who)}: ${money(b[0].per)}</span>`);
       if (isOpen && left(l.c) < l.n) ch.push('<span class="chip bad">Already sold</span>');
-      return `<tr><td><b>${esc(l.c.name)}</b>${l.n > 1 ? ' ×' + l.n : ''}<br><span class="note">${esc(l.c.num)} · ${esc(cond(l.c))}</span>${ch.length ? '<span class="chips">' + ch.join('') + '</span>' : ''}</td><td class="n">${money(l.v)}</td><td class="n">${money(l.split)}</td></tr>`;
+      if (l.c.owner) ch.unshift(`<span class="chip own">${esc(l.c.owner)}'s</span>`);
+      return `<tr${l.c.owner ? ' class="own"' : ''}><td><b>${esc(l.c.name)}</b>${l.n > 1 ? ' ×' + l.n : ''}<br><span class="note">${esc(l.c.num)} · ${esc(cond(l.c))}</span>${ch.length ? '<span class="chips">' + ch.join('') + '</span>' : ''}</td><td class="n">${money(l.v)}</td><td class="n">${money(l.split)}</td></tr>`;
     }).join('');
-    const hist = o.hist.length > 1 ? `<p class="note">${o.hist.map(h => `${money(h.p)} (${esc(fmtT(h.t))})`).join(' → ')}</p>` : '';
+    const osplit = ownerSplit(k.lines.map(l => ({c: l.c, amt: l.split || 0})));
+    const ownNote = Object.keys(osplit).filter(Boolean).map(w => `<p class="note"><span class="chip own">${esc(w)}</span> ${money(osplit[w])} of this offer is ${esc(w)}'s; ${money(osplit[''] || 0)} is yours.</p>`).join('');
+    const hist = (o.hist.length > 1 ? `<p class="note">${o.hist.map(h => `${money(h.p)} (${esc(fmtT(h.t))})`).join(' → ')}</p>` : '') + ownNote;
     const st8 = o.status === 'took' ? '<span class="chip t">Took it</span>' : o.status === 'passed' ? '<span class="chip">Passed</span>' : '';
     return `<article class="oc${isOpen ? '' : ' closed'}">
       <header><div><h3>${esc(o.who)}</h3><span class="note">${o.note ? esc(o.note) + ' · ' : ''}${k.lines.reduce((a, l) => a + l.n, 0)} cards · ${esc(fmtT(lastT(o)))}</span> ${st8}</div>
@@ -754,7 +772,7 @@ function renderDeal() {
   // breakdown + insights
   const rows = k.lines.map(l => {
     const share = k.offer && k.total ? k.offer * l.v / k.total : null;
-    return `<tr><td><b>${esc(l.c.name)}</b><br><span class="note">${esc(l.c.num)} · ${esc(cond(l.c))}</span>${l.c.qty > 1 ? `<br><button class="mini" data-dn="${esc(l.c.id)}" aria-label="One fewer">−</button> ×${l.n} <button class="mini" data-up="${esc(l.c.id)}" aria-label="One more">+</button>` : ''}</td>
+    return `<tr${l.c.owner ? ' class="own"' : ''}><td><b>${esc(l.c.name)}</b><br><span class="note">${esc(l.c.num)} · ${esc(cond(l.c))}</span>${l.c.owner ? `<span class="chips"><span class="chip own">${esc(l.c.owner)}'s</span></span>` : ''}${l.c.qty > 1 ? `<br><button class="mini" data-dn="${esc(l.c.id)}" aria-label="One fewer">−</button> ×${l.n} <button class="mini" data-up="${esc(l.c.id)}" aria-label="One more">+</button>` : ''}</td>
       <td class="n">${money(l.v)}</td><td class="n">${share != null ? money(share) : '—'}</td><td class="n">${l.walk != null ? money(l.walk) : '—'}</td>
       <td><button class="mini" data-rm="${esc(l.c.id)}" aria-label="Remove">×</button></td></tr>`;
   }).join('');
@@ -775,6 +793,11 @@ function renderDeal() {
     ins.push(`If the rest is worth ${S.set.target}% to the dealer (${money(rest * tgt)}), they are paying <b>${money(eff)}</b> for ${esc(top.c.name)} — ${pct(top.v ? eff / top.v : null)} of its ${money(top.v)}.`);
     ins.push(`Without ${esc(top.c.name)}, a proportional offer for the rest is ${money(k.offer * rest / k.total)}.`);
   }
+  const split = ownerSplit(k.lines.map(l => ({c: l.c, amt: l.v})));
+  Object.keys(split).filter(Boolean).forEach(o => {
+    const share = split[o] / k.total;
+    ins.unshift(`<b>${esc(o)}'s cards are ${money(split[o])} of the ${money(k.total)} market (${pct(share)}).</b>${k.offer ? ` At ${money(k.offer)}, <b>${money(k.offer * share)} is ${esc(o)}'s</b> and ${money(k.offer * (1 - share))} is yours.` : ''}`);
+  });
   const others = bestMap();
   k.lines.forEach(l => {
     const o = (others[l.c.id] || []).filter(x => x.o.id !== deal.from);
@@ -808,9 +831,10 @@ function renderShow() {
   $('#showFigs').innerHTML = [
     [showCards.reduce((a, c) => a + left(c), 0), 'show cards left'],
     [money(showCards.reduce((a, c) => a + (market(c).v || 0) * left(c), 0)), 'their market value'],
-    [sold.reduce((a, s) => a + s.q, 0), 'cards sold'], [money(sold.reduce((a, s) => a + s.p, 0)), 'cash taken in']
+    [sold.reduce((a, s) => a + s.q, 0), 'cards sold'], [money(sold.reduce((a, s) => a + s.p, 0)), 'cash taken in'],
+    ...OWNERS().map(o => [money(sold.filter(s => s.c.owner === o).reduce((a, s) => a + s.p, 0)), `of that is ${o}'s`])
   ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-  $('#showList').innerHTML = list.length ? list.map(c => `<div class="srow">${scope !== 'sold' ? `<button class="pick" data-pick="${esc(c.id)}" aria-pressed="${!!deal.items[c.id]}" aria-label="Add to deal">${deal.items[c.id] ? '✓' : '+'}</button>` : ''}${rowHTML(c, scope === 'sold' ? `<span class="val"><b>${money((st(c).sold || []).reduce((a, s) => a + s.p, 0))}</b><small>got ×${soldQty(c)}</small></span>` : '')}</div>`).join('')
+  $('#showList').innerHTML = list.length ? list.map(c => `<div class="srow${c.owner ? ' own' : ''}">${scope !== 'sold' ? `<button class="pick" data-pick="${esc(c.id)}" aria-pressed="${!!deal.items[c.id]}" aria-label="Add to deal">${deal.items[c.id] ? '✓' : '+'}</button>` : ''}${rowHTML(c, scope === 'sold' ? `<span class="val"><b>${money((st(c).sold || []).reduce((a, s) => a + s.p, 0))}</b><small>got ×${soldQty(c)}</small></span>` : '')}</div>`).join('')
     : '<p class="empty">Nothing here.</p>';
   renderDeal();
 }
@@ -888,7 +912,8 @@ function openCard(id) {
   const scr = same ? [$('#sheet').scrollTop, $('#pane').scrollTop] : [0, 0];
   $('#pane').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(c.pile ? (c.pile === '$20+ single' ? '$20+ single' : c.pile + ' pile') : c.box)} · TCG ${c.pid}</span><button class="icon" id="closeSheet">Close</button></div>
-    <div class="slab"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
+    ${c.owner ? `<div class="ownbox"><b>${esc(c.owner)}'s card.</b> You're selling it for ${esc(c.owner)}; the money from it is ${esc(c.owner)}'s.</div>` : ''}
+    <div class="slab${c.owner ? ' own' : ''}"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
       <div class="val"><b>${money(m.v)}</b><small>${esc(cd)} raw</small><small>TCG app ${money(c.app)}</small>${s.walk != null ? `<small><b>Walk-away ${money(s.walk)}</b></small>` : ''}</div></div>
     <h4>Price comps (${esc(cd)})</h4>
     ${how}
@@ -910,7 +935,7 @@ function openCard(id) {
     ${rest.length ? `<details class="g" data-k="others"><summary><b>Others</b><span class="note">${esc(rest.join(', '))}</span><span></span><span></span></summary><div class="inner">${rest.map(g => `<p style="margin:8px 0 0"><b>${esc(g)}</b></p>${compTable(c, c.gx && c.gx[g], false) || salesOf(c, g).map(sumLine).join('')}`).join('')}</div></details>` : ''}
     <details class="more" data-k="more"><summary>Research notes${hasNotes ? '' : ' and lookups'}</summary>
       ${c.flag ? `<div class="flagbox"><b>⚑ ${esc(FLAG[c.flag.kind] || 'Flagged')}.</b> ${esc(c.flag.why)} Check it in hand before you sell it.</div>` : ''}
-      ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc(c.r.verdict_why || '')}<br><span class="note">This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows.</span></div>` : ''}
+      ${c.r && c.r.verdict ? `<div class="warnbox" style="border-color:var(--good)"><b>Research verdict: ${esc(c.r.verdict)}.</b> ${esc(c.r.verdict_why || '')}<br><span class="note">${c.owner ? `Written for ${esc(c.owner)}'s copy and judged on PSA 6–8 sales (9–10 only as upside).` : 'This verdict allowed for a PSA 9–10. You expect PSA 6–8, so go by the flag and the PSA 6–8 rows.'}</span></div>` : ''}
       ${c.r && c.r.warn ? `<div class="warnbox">${esc(c.r.warn)}</div>` : ''}
       ${c.r && c.r.notes ? `<div class="warnbox" style="border-color:var(--ink)">${esc(c.r.notes)}</div>` : ''}
       ${status(c) === 'done' ? `<p class="note">Researched ${esc(c.r.checked || '')}: sold prices only, exact version. A grade marked “no sales found” was searched and had none.</p>` : ''}
