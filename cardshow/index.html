@@ -167,6 +167,9 @@ details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointe
 .chip.own{background:var(--own);border-color:var(--own);color:light-dark(#fff,#111)}
 .ownbox{border:2px solid var(--own);border-left-width:6px;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:15px}
 .ownbox b{color:var(--own)}
+.soldbox{border:2px solid var(--good);border-left-width:6px;border-radius:6px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.soldbox b{font-size:28px;font-weight:800;letter-spacing:-.02em;color:var(--good)}
+.soldbox span{font-size:14px;color:var(--mute);text-align:right}
 .slab.own{border-color:var(--own)}
 tr.own td:first-child{box-shadow:inset 4px 0 0 var(--own);padding-left:8px}
 .settings .field input{width:7em}
@@ -959,6 +962,8 @@ function openCard(id) {
   const scr = same ? [$('#sheet').scrollTop, $('#pane').scrollTop] : [0, 0];
   $('#pane').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(c.pile ? (c.pile === '$20+ single' ? '$20+ single' : c.pile + ' pile') : c.box)} · TCG ${c.pid}</span><button class="icon" id="closeSheet">Close</button></div>
+    ${(s.sold || []).length ? (() => { const sq = s.sold.reduce((a, x) => a + x.q, 0), sp = s.sold.reduce((a, x) => a + x.p, 0);
+      return `<div class="soldbox"><div><span style="display:block;text-align:left">SOLD${sq > 1 ? ' · ' + sq + ' copies' : ''}</span><b>${money(sp)}</b></div><span>${s.sold.map(x => `${x.q > 1 ? x.q + ' for ' : ''}${money(x.p)} on ${esc(fmtD(x.d))}`).join("<br>")}${m.v ? `<br>${pct(sp / (m.v * sq))} of sold comps` : ''}${c.app ? ` · ${pct(sp / (c.app * sq))} of TCG` : ''}</span></div>`; })() : ''}
     ${c.owner ? `<div class="ownbox"><b>${esc(c.owner)}'s card.</b> You're selling it for ${esc(c.owner)}; the money from it is ${esc(c.owner)}'s.</div>` : ''}
     <div class="slab${c.owner ? ' own' : ''}"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
       <div class="val"><b>${money(m.v)}</b><small>${esc(cd)} raw</small><small>TCG app ${money(c.app)}</small>${wk ? `<small><b>Walk-away ${money(wk.v)}</b>${wk.own ? '' : ' (default)'}</small>` : ''}</div></div>
