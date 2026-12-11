@@ -143,6 +143,9 @@ details.g>summary::after{content:"\25B8";color:var(--mute)}details.g[open]>summa
 details.g>summary .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 details.g .inner{padding:0 2px 10px}
 details.more{margin-top:22px;border-top:2px solid var(--ink);padding-top:4px}
+.mynote{margin-top:22px;border-top:1px solid var(--line, #ccc);padding-top:12px}
+.mynote label{display:block;font-weight:700;font-size:16px;margin-bottom:6px}
+.mynote textarea{display:block;width:100%;box-sizing:border-box;min-height:5em;border:1px solid var(--ink);border-radius:8px;padding:8px 10px;background:var(--bg);color:inherit;font:inherit;font-size:16px;resize:vertical}
 details.more>summary{font-weight:700;font-size:16px;padding:10px 0;cursor:pointer;min-height:44px}
 #saveBox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #saveBox .controls input{flex:1 1 160px;height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px}
@@ -380,6 +383,7 @@ function cleanCard(v) {
   if (['grade', 'ebay', 'keep', 'show'].includes(v.tag)) o.tag = v.tag;
   if (['NM', 'LP', 'MP', 'HP', 'DMG'].includes(v.cond)) o.cond = v.cond;
   if (fin(v.walk) && +v.walk > 0) o.walk = +v.walk;
+  if (isStr(v.note) && v.note.trim()) o.note = v.note.slice(0, 2000);
   if (Array.isArray(v.sold)) {
     const sold = v.sold.filter(x => x && fin(x.p) && fin(x.q) && +x.q > 0).slice(0, 50)
       .map(x => ({p: +x.p, q: Math.round(+x.q), d: isStr(x.d) ? x.d.slice(0, 10) : ''}));
@@ -1005,7 +1009,10 @@ function openCard(id) {
         <a href="https://130point.com/sales/" target="_blank" rel="noopener">130point</a>
       </div>
       <p class="note">Search: ${esc(query(c))}</p>
-    </details>`;
+    </details>
+    <div class="mynote"><label for="cardNote">My notes</label>
+      <textarea id="cardNote" rows="3" maxlength="2000" placeholder="Anything about this card: dealer interest, flaws you spotted, who offered what…">${esc(s.note || '')}</textarea>
+      <small class="note">Saves as you type${signedIn() ? ' and syncs to your other devices' : ''}.</small></div>`;
   wasOpen.forEach(k => { const el = [...$('#pane').querySelectorAll('details')].find(x => x.dataset.k === k); if (el) el.open = true; });
   $('#sheet').hidden = false; $('#sheet').dataset.id = id;
   $('#sheet').scrollTop = scr[0]; $('#pane').scrollTop = scr[1];
@@ -1019,6 +1026,13 @@ function upd(id, patch) {
   cur.at = stamp(); S.c[id] = cur;   // kept even when cleared, so the clear syncs
   S.updated = Date.now(); saveLS(); scheduleSync(); render();
   if ($('#sheet').dataset.id === id) openCard(id);
+}
+/* notes save on every keystroke without redrawing the sheet, so typing is never interrupted */
+function saveNote(id, v) {
+  const cur = {...(S.c[id] || {})};
+  if (v.trim()) cur.note = v.slice(0, 2000); else delete cur.note;
+  cur.at = stamp(); S.c[id] = cur;
+  S.updated = Date.now(); saveLS(); scheduleSync();
 }
 const today = () => new Date().toISOString().slice(0, 10);
 function addSale(id, p, q) { const c = byId[id]; upd(id, {sold: [...(st(c).sold || []), {p: Math.round(p * 100) / 100, q, d: today()}]}); }
@@ -1090,6 +1104,10 @@ document.addEventListener('change', e => {
   const id = $('#sheet').dataset.id;
   if (e.target.id === 'condSel' && id) upd(id, {cond: e.target.value === byId[id].cond ? null : e.target.value});
   if (e.target.id === 'walkIn' && id) { const v = parseFloat(e.target.value.replace(/[$,]/g, '')); upd(id, {walk: v > 0 ? v : null}); }
+});
+document.addEventListener('input', e => {
+  const id = $('#sheet').dataset.id;
+  if (e.target.id === 'cardNote' && id) saveNote(id, e.target.value);
 });
 ['colQ', 'colSort', 'colTag', 'colGrp'].forEach(i => $('#' + i).addEventListener('input', renderCol));
 ['showQ', 'showScope'].forEach(i => $('#' + i).addEventListener('input', renderShow));
