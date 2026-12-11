@@ -587,6 +587,10 @@ function gain(c, g) {
 const status = c => !c.r ? 'none' : c.r.status;
 const soldQty = c => (st(c).sold || []).reduce((a, s) => a + s.q, 0);
 const left = c => c.qty - soldQty(c);
+/* tagged Keep = pulled from the show: hidden from lists, piles, totals, If graded and the deal.
+   The "Kept (pulled)" filter still lists them, so a card can be un-kept. */
+const isKept = c => st(c).tag === 'keep';
+const live = () => D.cards.filter(c => !isKept(c));
 
 /* ---------- shared bits ---------- */
 // newest 3 raw sales vs the price shown; only flagged at 15%+ either way
@@ -622,6 +626,8 @@ function rowHTML(c, right) {
 // group filter: all, unsold, flagged, a pile ("p:<name>"), sold, mine, a friend's ("o:<name>")
 const OWNERS = () => [...new Set(D.cards.map(c => c.owner).filter(Boolean))];
 function inGroup(c, g) {
+  if (g === 'kept') return isKept(c);
+  if (isKept(c)) return false;
   if (!g || g === 'all') return true;
   if (g === 'mine') return !c.owner;
   if (g.startsWith('o:')) return c.owner === g.slice(2);
@@ -635,7 +641,7 @@ function groupOpts(extra) {
   const n = g => D.cards.filter(c => inGroup(c, g)).reduce((a, c) => a + c.qty, 0);
   const piles = (D.piles || []).filter(p => n('p:' + p));
   const own = OWNERS().length ? [['mine', 'My cards'], ...OWNERS().map(o => ['o:' + o, o + "'s cards"])] : [];
-  return [...extra, ...own, ['flag', 'Flagged'], ...piles.map(p => ['p:' + p, p === '$20+ single' ? '$20+ singles' : p + ' pile'])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)} (${n(v)})</option>`).join('');
+  return [...extra, ...own, ['flag', 'Flagged'], ...piles.map(p => ['p:' + p, p === '$20+ single' ? '$20+ singles' : p + ' pile']), ...(n('kept') ? [['kept', 'Kept (pulled)']] : [])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)} (${n(v)})</option>`).join('');
 }
 const matchQ = (c, q) => !q || (c.name + ' ' + c.set + ' ' + c.num + ' ' + c.print + ' ' + (c.owner || '')).toLowerCase().includes(q);
 // money per owner ('' = Matt): sold records and offer/deal splits
@@ -644,7 +650,7 @@ const ownerSplit = lines => { const m = {}; lines.forEach(l => { const k = l.c.o
 /* ---------- Collection ---------- */
 function renderCol() {
   const q = $('#colQ').value.trim().toLowerCase(), sort = $('#colSort').value, tg = $('#colTag').value, grp = $('#colGrp').value;
-  const all = D.cards;
+  const all = live();
   const totalCards = all.reduce((a, c) => a + c.qty, 0);
   const appVal = all.reduce((a, c) => a + (c.app || 0) * c.qty, 0);
   const twenty = all.filter(c => (c.app || 0) >= 20);
@@ -654,7 +660,7 @@ function renderCol() {
     [twenty.reduce((a, c) => a + c.qty, 0), '$20+ singles'],
     [flagged.reduce((a, c) => a + c.qty, 0), 'flagged: check before selling']
   ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-  let list = all.filter(c => matchQ(c, q) && inGroup(c, grp));
+  let list = D.cards.filter(c => matchQ(c, q) && (tg === 'keep' ? isKept(c) : inGroup(c, grp)));
   if (tg === 'none') list = list.filter(c => !st(c).tag);
   else if (tg === 'sold') list = list.filter(c => soldQty(c));
   else if (tg) list = list.filter(c => st(c).tag === tg);
@@ -669,7 +675,7 @@ function renderCol() {
 /* ---------- If graded ---------- */
 function renderGrade() {
   $('#gradeSeg').innerHTML = GRADES.map(g => `<button data-grade="${g}" aria-pressed="${g === grade}">${g}</button>`).join('');
-  const pool = D.cards.filter(c => (c.app || 0) >= 20 || c.r);
+  const pool = live().filter(c => (c.app || 0) >= 20 || c.r);
   const rows = pool.map(c => ({c, g: gain(c, grade)}));
   const have = rows.filter(r => r.g);
   const rawSum = have.reduce((a, r) => a + r.g.raw * r.c.qty, 0), gSum = have.reduce((a, r) => a + r.g.gv * r.c.qty, 0);
@@ -687,7 +693,7 @@ function renderGrade() {
 }
 
 /* ---------- Show / deal check ---------- */
-function dealCards() { return Object.entries(deal.items).map(([id, n]) => ({c: byId[id], n})).filter(x => x.c); }
+function dealCards() { return Object.entries(deal.items).map(([id, n]) => ({c: byId[id], n})).filter(x => x.c && !isKept(x.c)); }
 function dealCalc() {
   const items = dealCards();
   const basis = deal.basis;
@@ -871,7 +877,7 @@ function renderDeal() {
 }
 function renderShow() {
   const q = $('#showQ').value.trim().toLowerCase(), scope = $('#showScope').value;
-  let list = D.cards.filter(c => matchQ(c, q) && inGroup(c, scope) && (scope === 'sold' || left(c) > 0));
+  let list = D.cards.filter(c => matchQ(c, q) && inGroup(c, scope) && (scope === 'sold' || scope === 'kept' || left(c) > 0));
   list.sort((a, b) => (market(b).v || 0) - (market(a).v || 0));
   const pileCards = scope.startsWith('p:') && scope !== 'p:$20+ single' ? D.cards.filter(c => inGroup(c, scope) && left(c) > 0) : [];
   $('#pileAdd').hidden = !pileCards.length;
@@ -881,7 +887,7 @@ function renderShow() {
     $('#pileAdd').innerHTML = `<button class="btn pri" data-pileadd="${esc(scope)}">${inDeal ? 'Remove whole pile from deal' : `Add whole pile to deal (${pileCards.reduce((a, c) => a + left(c), 0)} cards)`}</button>${nf ? `<span class="note" style="align-self:center">${nf} flagged card${nf > 1 ? 's' : ''} in this pile</span>` : ''}`;
   }
   const sold = D.cards.flatMap(c => (st(c).sold || []).map(s => ({...s, c})));
-  const showCards = D.cards;
+  const showCards = live();
   $('#showFigs').innerHTML = [
     [showCards.reduce((a, c) => a + left(c), 0), 'show cards left'],
     [money(showCards.reduce((a, c) => a + (market(c).v || 0) * left(c), 0)), 'their market value'],
@@ -968,6 +974,7 @@ function openCard(id) {
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(c.pile ? (c.pile === '$20+ single' ? '$20+ single' : c.pile + ' pile') : c.box)} · TCG ${c.pid}</span><button class="icon" id="closeSheet">Close</button></div>
     ${(s.sold || []).length ? (() => { const sq = s.sold.reduce((a, x) => a + x.q, 0), sp = s.sold.reduce((a, x) => a + x.p, 0);
       return `<div class="soldbox"><div><span style="display:block;text-align:left">SOLD${sq > 1 ? ' · ' + sq + ' copies' : ''}</span><b>${money(sp)}</b></div><span>${s.sold.map(x => `${x.q > 1 ? x.q + ' for ' : ''}${money(x.p)} on ${esc(fmtD(x.d))}`).join("<br>")}${m.v ? `<br>${pct(sp / (m.v * sq))} of sold comps` : ''}${c.app ? ` · ${pct(sp / (c.app * sq))} of TCG` : ''}</span></div>`; })() : ''}
+    ${isKept(c) ? `<div class="ownbox"><b>Kept: pulled from the show.</b> It's hidden from the lists, piles, totals and deals. Tap Keep below to put it back.</div>` : ''}
     ${c.owner ? `<div class="ownbox"><b>${esc(c.owner)}'s card.</b> You're selling it for ${esc(c.owner)}; the money from it is ${esc(c.owner)}'s.</div>` : ''}
     <div class="slab${c.owner ? ' own' : ''}"><div><h3>${esc(c.name)}</h3><p>${esc(c.set)} · ${esc(c.num)} · ${esc(c.print)} · ${esc(c.rarity)}</p>${chips(c)}</div>
       <div class="val"><b>${money(m.v)}</b><small>${esc(cd)} raw</small><small>TCG app ${money(c.app)}</small>${wk ? `<small><b>Walk-away ${money(wk.v)}</b>${wk.own ? '' : ' (default)'}</small>` : ''}</div></div>
@@ -1135,12 +1142,22 @@ function paintBar() {
   $('#bar').hidden = !n || tab === 'show';
   if (n) { const k = dealCalc(), fo = deal.from && findOffer(deal.from); $('#barBtn').innerHTML = `<span>${fo ? esc(fo.who) + ' · ' : ''}${n} card${n > 1 ? 's' : ''} · ${money(k.total)}</span><span>Check offer →</span>`; }
 }
+/* filter dropdowns: counts follow tags and sales; the picked filter stays picked (back to the first if it's gone) */
+function refreshGroups() {
+  [['#colGrp', groupOpts([['all', 'All cards']])], ['#showScope', groupOpts([['unsold', 'All unsold']]) + `<option value="sold">Sold</option>`]].forEach(([sel, html]) => {
+    const el = $(sel), v = el.value;
+    if (el.innerHTML === html) return;
+    el.innerHTML = html;
+    if (v && [...el.options].some(o => o.value === v)) el.value = v;
+  });
+}
 function render() {
   if (!D.cards.length) return;
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab));
   ['col', 'grade', 'show', 'off'].forEach(v => $('#v-' + v).hidden = v !== tab);
   $('#ttl').firstChild.textContent = {col: 'Cards', grade: 'If graded', show: 'Show', off: 'Offers'}[tab];
   $('#sub').textContent = `Card Show Desk · ${D.mode === 'show' ? 'show list' : 'whole collection'} · built ${D.built}`;
+  refreshGroups();
   if (tab === 'col') renderCol(); else if (tab === 'grade') renderGrade(); else if (tab === 'show') renderShow(); else renderOff();
   paintBar();
 }
@@ -1148,8 +1165,6 @@ function render() {
 fetch('data.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
   D = d; D.cards.forEach(c => byId[c.id] = c);
   Object.keys(deal.items).forEach(id => { if (!byId[id]) delete deal.items[id]; });
-  $('#colGrp').innerHTML = groupOpts([['all', 'All cards']]);
-  $('#showScope').innerHTML = groupOpts([['unsold', 'All unsold']]) + `<option value="sold">Sold</option>`;
   render();
   if (signedIn()) syncNow(true);
 }).catch(err => { $('#sub').textContent = 'Could not load card data (' + err.message + '). Reload to try again.'; });
